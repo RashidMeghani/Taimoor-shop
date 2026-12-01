@@ -1,6 +1,7 @@
 package com.siddiq.gasshop.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -8,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.siddiq.gasshop.data.Entry
+import com.siddiq.gasshop.data.Status
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -42,12 +44,13 @@ fun DetailScreen(
     entry: Entry,
     onBack: () -> Unit,
     onEdit: () -> Unit,
-    onMarkOut: () -> Unit,
-    onUndoOut: () -> Unit,
+    onInventoryOut: () -> Unit,
+    onUndoOut: (Int) -> Unit,
     onDelete: () -> Unit,
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
-    val bar = if (entry.isOut) OutBar else InShopBar
+    val bar = statusBar(entry.status)
+    val pending = entry.items.size - entry.outCount
 
     Scaffold(
         topBar = {
@@ -65,24 +68,42 @@ fun DetailScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                if (entry.isOut) "OUT - given back to customer" else "IN SHOP - under repair",
+                when (entry.status) {
+                    Status.IN_SHOP -> "IN SHOP - nothing out yet"
+                    Status.PARTIAL -> "PARTIAL OUT - ${entry.outCount} of ${entry.items.size} items out"
+                    Status.OUT -> "COMPLETED - all items out"
+                },
                 color = Color.White, fontWeight = FontWeight.Bold,
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(bar).padding(12.dp)
             )
             Field("Customer", entry.name)
             Field("Mobile", entry.mobile)
-            Field("Item", entry.itemTitle)
             Field("Date & time in", formatDateTime(entry.inAt))
-            Field("Date & time out", entry.outAt?.let { formatDateTime(it) } ?: "-")
 
-            if (entry.isOut) {
-                OutlinedButton(onClick = onUndoOut, modifier = Modifier.fillMaxWidth()) { Text("Undo - move back to shop") }
-            } else {
+            Text("Items", fontSize = 12.sp, color = Color.Gray)
+            entry.items.forEachIndexed { index, item ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                        .background(if (item.isOut) OutBg else InShopBg).padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(item.title, fontSize = 17.sp)
+                        Text(
+                            item.outAt?.let { "Out: " + formatDateTime(it) } ?: "In shop",
+                            fontSize = 12.sp, color = if (item.isOut) OutBar else InShopBar
+                        )
+                    }
+                    if (item.isOut) TextButton(onClick = { onUndoOut(index) }) { Text("Undo") }
+                }
+            }
+
+            if (pending > 0) {
                 Button(
-                    onClick = onMarkOut,
+                    onClick = onInventoryOut,
                     colors = ButtonDefaults.buttonColors(containerColor = OutBar),
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Mark as OUT (now)", modifier = Modifier.padding(vertical = 6.dp)) }
+                ) { Text("Inventory OUT ($pending in shop)", modifier = Modifier.padding(vertical = 6.dp)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("Edit") }

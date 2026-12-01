@@ -23,6 +23,7 @@ import com.siddiq.gasshop.data.Entry
 import com.siddiq.gasshop.ui.DetailScreen
 import com.siddiq.gasshop.ui.FormScreen
 import com.siddiq.gasshop.ui.HomeScreen
+import com.siddiq.gasshop.ui.OutScreen
 import com.siddiq.gasshop.ui.SettingsScreen
 import com.siddiq.gasshop.ui.SplashScreen
 import com.siddiq.gasshop.ui.formatFileDate
@@ -43,6 +44,7 @@ private const val SCREEN_HOME = "home"
 private const val SCREEN_FORM = "form"
 private const val SCREEN_DETAIL = "detail"
 private const val SCREEN_SETTINGS = "settings"
+private const val SCREEN_OUT = "out"
 
 @Composable
 fun App() {
@@ -94,6 +96,7 @@ fun App() {
     BackHandler(enabled = screen != SCREEN_HOME && screen != SCREEN_SPLASH) {
         screen = when (screen) {
             SCREEN_FORM -> if (editing && selected != null) SCREEN_DETAIL else SCREEN_HOME
+            SCREEN_OUT -> SCREEN_DETAIL
             else -> SCREEN_HOME
         }
     }
@@ -132,9 +135,28 @@ fun App() {
                     entry = selected,
                     onBack = { screen = SCREEN_HOME },
                     onEdit = { editing = true; screen = SCREEN_FORM },
-                    onMarkOut = { db.update(selected.copy(outAt = System.currentTimeMillis())); reload() },
-                    onUndoOut = { db.update(selected.copy(outAt = null)); reload() },
+                    onInventoryOut = { screen = SCREEN_OUT },
+                    onUndoOut = { idx ->
+                        db.update(selected.copy(items = selected.items.mapIndexed { i, it -> if (i == idx) it.copy(outAt = null) else it }))
+                        reload()
+                    },
                     onDelete = { db.delete(selected.id); reload(); screen = SCREEN_HOME },
+                )
+            }
+        }
+
+        SCREEN_OUT -> {
+            if (selected == null) {
+                screen = SCREEN_HOME
+            } else {
+                OutScreen(
+                    entry = selected,
+                    onConfirm = { idxs, outAt ->
+                        db.update(selected.copy(items = selected.items.mapIndexed { i, it -> if (i in idxs) it.copy(outAt = outAt) else it }))
+                        reload()
+                        screen = SCREEN_DETAIL
+                    },
+                    onBack = { screen = SCREEN_DETAIL },
                 )
             }
         }

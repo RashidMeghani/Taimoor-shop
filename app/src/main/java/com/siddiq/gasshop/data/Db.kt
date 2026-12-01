@@ -2,7 +2,6 @@ package com.siddiq.gasshop.data
 
 import android.content.ContentValues
 import android.content.Context
-import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import org.json.JSONArray
@@ -17,55 +16,120 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
                 "id INTEGER PRIMARY KEY AUTOINCREMENT," +
                 "name TEXT NOT NULL," +
                 "mobile TEXT NOT NULL," +
+                "in_at INTEGER NOT NULL)"
+        )
+        db.execSQL(
+            "CREATE TABLE items (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT," +
+                "entry_id INTEGER NOT NULL," +
                 "item_type TEXT NOT NULL," +
                 "sub_type TEXT NOT NULL DEFAULT ''," +
                 "other_name TEXT NOT NULL DEFAULT ''," +
-                "in_at INTEGER NOT NULL," +
                 "out_at INTEGER)"
         )
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
 
-    private fun values(e: Entry) = ContentValues().apply {
-        put("name", e.name)
-        put("mobile", e.mobile)
-        put("item_type", e.itemType.name)
-        put("sub_type", e.subType)
-        put("other_name", e.otherName)
-        put("in_at", e.inAt)
-        if (e.outAt == null) putNull("out_at") else put("out_at", e.outAt)
-    }
-
-    private fun read(c: Cursor) = Entry(
-        id = c.getLong(0),
-        name = c.getString(1),
-        mobile = c.getString(2),
-        itemType = ItemType.from(c.getString(3)),
-        subType = c.getString(4),
-        otherName = c.getString(5),
-        inAt = c.getLong(6),
-        outAt = if (c.isNull(7)) null else c.getLong(7),
-    )
-
     /** Newest first. */
     fun all(): List<Entry> {
+        val db = readableDatabase
+        val itemsByEntry = HashMap<Long, MutableList<Item>>()
+        db.rawQuery(
+            "SELECT entry_id,item_type,sub_type,other_name,out_at FROM items ORDER BY id", null
+        ).use { c ->
+            while (c.moveToNext()) {
+                itemsByEntry.getOrPut(c.getLong(0)) { ArrayList() }.add(
+                    Item(
+                        itemType = ItemType.from(c.getString(1)),
+                        subType = c.getString(2),
+                        otherName = c.getString(3),
+                        outAt = if (c.isNull(4)) null else c.getLong(4),
+                    )
+                )
+            }
+        }
         val list = ArrayList<Entry>()
-        readableDatabase.rawQuery(
-            "SELECT id,name,mobile,item_type,sub_type,other_name,in_at,out_at FROM entries ORDER BY in_at DESC, id DESC",
-            null
-        ).use { c -> while (c.moveToNext()) list.add(read(c)) }
+        db.rawQuery("SELECT id,name,mobile,in_at FROM entries ORDER BY in_at DESC, id DESC", null).use { c ->
+            while (c.moveToNext()) {
+                val id = c.getLong(0)
+                list.add(Entry(id, c.getString(1), c.getString(2), c.getLong(3), itemsByEntry[id] ?: emptyList()))
+            }
+        }
         return list
     }
 
-    fun insert(e: Entry): Long = writableDatabase.insert("entries", null, values(e))
+    private fun insertEntry(db: SQLiteDatabase, e: Entry) {
+        val id = db.insert(
+            "entries", null,
+            ContentValues().apply {
+                put("name", e.name); put("mobile", e.mobile); put("in_at", e.inAt)
+            }
+        )
+        for (it in e.items) {
+            db.insert(
+                "items", null,
+                ContentValues().apply {
+                    put("entry_id", id)
+                    put("item_type", it.itemType.name)
+                    put("sub_type", it.subType)
+                    put("other_name", it.otherName)
+                    if (it.outAt == null) putNull("out_at") else put("out_at", it.outAt)
+                }
+            )
+        }
+    }
 
+    fun insert(e: Entry) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            insertEntry(db, e)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /** Replaces the entry (same id) together with its items. */
     fun update(e: Entry) {
-        writableDatabase.update("entries", values(e), "id=?", arrayOf(e.id.toString()))
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.update(
+                "entries",
+                ContentValues().apply { put("name", e.name); put("mobile", e.mobile); put("in_at", e.inAt) },
+                "id=?", arrayOf(e.id.toString())
+            )
+            db.delete("items", "entry_id=?", arrayOf(e.id.toString()))
+            for (it in e.items) {
+                db.insert(
+                    "items", null,
+                    ContentValues().apply {
+                        put("entry_id", e.id)
+                        put("item_type", it.itemType.name)
+                        put("sub_type", it.subType)
+                        put("other_name", it.otherName)
+                        if (it.outAt == null) putNull("out_at") else put("out_at", it.outAt)
+                    }
+                )
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun delete(id: Long) {
-        writableDatabase.delete("entries", "id=?", arrayOf(id.toString()))
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("items", "entry_id=?", arrayOf(id.toString()))
+            db.delete("entries", "id=?", arrayOf(id.toString()))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 
     // ---- Backup / restore ----
@@ -73,20 +137,27 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
     fun exportJson(): String {
         val arr = JSONArray()
         for (e in all()) {
+            val items = JSONArray()
+            for (it in e.items) {
+                items.put(
+                    JSONObject()
+                        .put("itemType", it.itemType.name)
+                        .put("subType", it.subType)
+                        .put("otherName", it.otherName)
+                        .put("outAt", it.outAt ?: JSONObject.NULL)
+                )
+            }
             arr.put(
                 JSONObject()
                     .put("name", e.name)
                     .put("mobile", e.mobile)
-                    .put("itemType", e.itemType.name)
-                    .put("subType", e.subType)
-                    .put("otherName", e.otherName)
                     .put("inAt", e.inAt)
-                    .put("outAt", e.outAt ?: JSONObject.NULL)
+                    .put("items", items)
             )
         }
         return JSONObject()
             .put("app", "siddiq-gas-shop")
-            .put("version", 1)
+            .put("version", 2)
             .put("exportedAt", System.currentTimeMillis())
             .put("entries", arr)
             .toString(2)
@@ -100,24 +171,28 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
         val parsed = ArrayList<Entry>()
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
-            parsed.add(
-                Entry(
-                    name = o.getString("name"),
-                    mobile = o.getString("mobile"),
-                    itemType = ItemType.from(o.getString("itemType")),
-                    subType = o.optString("subType", ""),
-                    otherName = o.optString("otherName", ""),
-                    inAt = o.getLong("inAt"),
-                    outAt = if (o.isNull("outAt")) null else o.getLong("outAt"),
+            val itemsJson = o.getJSONArray("items")
+            val items = ArrayList<Item>()
+            for (j in 0 until itemsJson.length()) {
+                val it = itemsJson.getJSONObject(j)
+                items.add(
+                    Item(
+                        itemType = ItemType.from(it.getString("itemType")),
+                        subType = it.optString("subType", ""),
+                        otherName = it.optString("otherName", ""),
+                        outAt = if (it.isNull("outAt")) null else it.getLong("outAt"),
+                    )
                 )
-            )
+            }
+            parsed.add(Entry(0, o.getString("name"), o.getString("mobile"), o.getLong("inAt"), items))
         }
         val db = writableDatabase
         db.beginTransaction()
         try {
+            db.delete("items", null, null)
             db.delete("entries", null, null)
             // Oldest first so ids follow the order entries were made.
-            for (e in parsed.sortedBy { it.inAt }) db.insert("entries", null, values(e))
+            for (e in parsed.sortedBy { it.inAt }) insertEntry(db, e)
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()

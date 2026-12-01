@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -31,6 +32,8 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -43,6 +46,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.clickable
 import com.siddiq.gasshop.data.Entry
+import com.siddiq.gasshop.data.Item
 import com.siddiq.gasshop.data.ItemType
 import com.siddiq.gasshop.data.MACHINE_KINDS
 import com.siddiq.gasshop.data.REGULATOR_GASES
@@ -59,6 +63,26 @@ fun FormScreen(initial: Entry?, onSave: (Entry) -> Unit, onBack: () -> Unit) {
     var other by rememberSaveable { mutableStateOf(initial?.otherName ?: "") }
     var inAt by rememberSaveable { mutableLongStateOf(initial?.inAt ?: System.currentTimeMillis()) }
     val itemType = ItemType.from(type)
+    val items = remember { mutableStateListOf<Item>().apply { initial?.let { addAll(it.items) } } }
+
+    /** Builds the item currently chosen in the picker, or returns an error text. */
+    fun currentItem(): Pair<Item?, String?> {
+        val err = when {
+            itemType == ItemType.GAS_REGULATOR && sub !in REGULATOR_GASES -> "Select the gas type"
+            itemType == ItemType.CUTTING_MACHINE && sub !in MACHINE_KINDS -> "Select straight or profile"
+            itemType == ItemType.OTHER && other.isBlank() -> "Enter the item name"
+            else -> null
+        }
+        if (err != null) return Pair(null, err)
+        return Pair(
+            Item(
+                itemType = itemType,
+                subType = if (itemType == ItemType.GAS_REGULATOR || itemType == ItemType.CUTTING_MACHINE) sub else "",
+                otherName = if (itemType == ItemType.OTHER) other.trim() else "",
+            ),
+            null
+        )
+    }
 
     fun pickDateTime() {
         val cal = Calendar.getInstance().apply { timeInMillis = inAt }
@@ -73,32 +97,27 @@ fun FormScreen(initial: Entry?, onSave: (Entry) -> Unit, onBack: () -> Unit) {
         }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
     }
 
+    fun addCurrentItem() {
+        val (item, err) = currentItem()
+        if (item == null) {
+            Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+        } else {
+            items.add(item)
+            other = ""
+        }
+    }
+
     fun save() {
         val digits = mobile.filter { it.isDigit() }
-        val err = when {
-            name.isBlank() -> "Enter customer name"
-            digits.length < 7 -> "Enter a valid mobile number"
-            itemType == ItemType.GAS_REGULATOR && sub !in REGULATOR_GASES -> "Select the gas type"
-            itemType == ItemType.CUTTING_MACHINE && sub !in MACHINE_KINDS -> "Select straight or profile"
-            itemType == ItemType.OTHER && other.isBlank() -> "Enter the item name"
-            else -> null
+        if (name.isBlank()) { Toast.makeText(context, "Enter customer name", Toast.LENGTH_SHORT).show(); return }
+        if (digits.length < 7) { Toast.makeText(context, "Enter a valid mobile number", Toast.LENGTH_SHORT).show(); return }
+        val finalItems = ArrayList(items)
+        if (finalItems.isEmpty()) {
+            val (item, err) = currentItem()
+            if (item == null) { Toast.makeText(context, err, Toast.LENGTH_SHORT).show(); return }
+            finalItems.add(item)
         }
-        if (err != null) {
-            Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
-            return
-        }
-        onSave(
-            Entry(
-                id = initial?.id ?: 0,
-                name = name.trim(),
-                mobile = mobile.trim(),
-                itemType = itemType,
-                subType = if (itemType == ItemType.GAS_REGULATOR || itemType == ItemType.CUTTING_MACHINE) sub else "",
-                otherName = if (itemType == ItemType.OTHER) other.trim() else "",
-                inAt = inAt,
-                outAt = initial?.outAt,
-            )
-        )
+        onSave(Entry(id = initial?.id ?: 0, name = name.trim(), mobile = mobile.trim(), inAt = inAt, items = finalItems))
     }
 
     Scaffold(
@@ -129,7 +148,14 @@ fun FormScreen(initial: Entry?, onSave: (Entry) -> Unit, onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Text("Item for repair", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+            Text("Items for repair", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+            items.forEachIndexed { index, it ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${index + 1}. ${it.title}" + (if (it.isOut) " (out)" else ""), modifier = Modifier.weight(1f))
+                    IconButton(onClick = { items.removeAt(index) }) { Icon(Icons.Default.Clear, "Remove item") }
+                }
+            }
+            Text("Choose item type, then tap Add item", color = Color.Gray)
             ItemType.values().forEach { t ->
                 Row(
                     Modifier.fillMaxWidth().clickable {
@@ -169,6 +195,8 @@ fun FormScreen(initial: Entry?, onSave: (Entry) -> Unit, onBack: () -> Unit) {
                     singleLine = true, modifier = Modifier.fillMaxWidth()
                 )
             }
+
+            OutlinedButton(onClick = { addCurrentItem() }, modifier = Modifier.fillMaxWidth()) { Text("+ Add item to this entry") }
 
             Text("Date & time in", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
             OutlinedButton(onClick = { pickDateTime() }, modifier = Modifier.fillMaxWidth()) {

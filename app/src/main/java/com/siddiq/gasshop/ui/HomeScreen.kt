@@ -2,6 +2,8 @@ package com.siddiq.gasshop.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -48,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.siddiq.gasshop.data.Entry
+import com.siddiq.gasshop.data.Status
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,7 +62,7 @@ fun HomeScreen(
     onSettings: () -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    var filter by rememberSaveable { mutableStateOf(0) } // 0 all, 1 in shop, 2 out
+    var filter by rememberSaveable { mutableStateOf(0) } // 0 all, 1 in shop, 2 partial, 3 out
 
     val q = query.trim()
     val shown = entries.filter { e ->
@@ -69,8 +72,9 @@ fun HomeScreen(
             else -> e.name.contains(q, ignoreCase = true)
         }
         matches && when (filter) {
-            1 -> !e.isOut
-            2 -> e.isOut
+            1 -> e.status == Status.IN_SHOP
+            2 -> e.status == Status.PARTIAL
+            3 -> e.status == Status.OUT
             else -> true
         }
     }
@@ -106,19 +110,24 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp)
             )
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 FilterChip(selected = filter == 0, onClick = { filter = 0 }, label = { Text("All (${entries.size})") })
                 Box(Modifier.width(6.dp))
                 FilterChip(
                     selected = filter == 1, onClick = { filter = 1 },
-                    label = { Text("In shop (${entries.count { !it.isOut }})") }
+                    label = { Text("In shop (${entries.count { it.status == Status.IN_SHOP }})") }
                 )
                 Box(Modifier.width(6.dp))
                 FilterChip(
                     selected = filter == 2, onClick = { filter = 2 },
-                    label = { Text("Out (${entries.count { it.isOut }})") }
+                    label = { Text("Partial (${entries.count { it.status == Status.PARTIAL }})") }
+                )
+                Box(Modifier.width(6.dp))
+                FilterChip(
+                    selected = filter == 3, onClick = { filter = 3 },
+                    label = { Text("Completed (${entries.count { it.status == Status.OUT }})") }
                 )
             }
             if (shown.isEmpty()) {
@@ -141,8 +150,8 @@ fun HomeScreen(
 
 @Composable
 fun EntryCard(e: Entry, onClick: () -> Unit) {
-    val bg = if (e.isOut) OutBg else InShopBg
-    val bar = if (e.isOut) OutBar else InShopBar
+    val bg = statusBg(e.status)
+    val bar = statusBar(e.status)
     Card(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable(onClick = onClick),
         shape = RoundedCornerShape(10.dp),
@@ -155,15 +164,21 @@ fun EntryCard(e: Entry, onClick: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(e.name, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.weight(1f))
                     Box(Modifier.size(9.dp).background(bar, CircleShape))
-                    Text(
-                        if (e.isOut) "  OUT" else "  IN SHOP",
-                        color = bar, fontWeight = FontWeight.Bold, fontSize = 12.sp
-                    )
+                    Text("  " + statusLabel(e.status), color = bar, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
                 Text(e.mobile, fontSize = 14.sp, color = Color(0xFF455A64))
-                Text(e.itemTitle, fontSize = 15.sp, modifier = Modifier.padding(top = 2.dp))
-                Text("In: ${formatDateTime(e.inAt)}", fontSize = 12.sp, color = Color(0xFF607D8B), modifier = Modifier.padding(top = 4.dp))
-                e.outAt?.let { Text("Out: ${formatDateTime(it)}", fontSize = 12.sp, color = Color(0xFF607D8B)) }
+                e.items.forEach { item ->
+                    Text(
+                        (if (item.isOut) "\u2713 " else "\u2022 ") + item.title,
+                        fontSize = 15.sp,
+                        color = if (item.isOut) Color(0xFF2E7D32) else Color.Black,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+                Text(
+                    "In: ${formatDateTime(e.inAt)}  |  Out: ${e.outCount} of ${e.items.size}",
+                    fontSize = 12.sp, color = Color(0xFF607D8B), modifier = Modifier.padding(top = 4.dp)
+                )
             }
         }
     }
