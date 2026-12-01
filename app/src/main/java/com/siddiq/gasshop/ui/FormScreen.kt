@@ -58,9 +58,9 @@ fun FormScreen(initial: Entry?, onSave: (Entry) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     var name by rememberSaveable { mutableStateOf(initial?.name ?: "") }
     var mobile by rememberSaveable { mutableStateOf(initial?.mobile ?: "") }
-    var type by rememberSaveable { mutableStateOf((initial?.itemType ?: ItemType.GAS_CUTTER).name) }
-    var sub by rememberSaveable { mutableStateOf(initial?.subType ?: "") }
-    var other by rememberSaveable { mutableStateOf(initial?.otherName ?: "") }
+    var type by rememberSaveable { mutableStateOf(ItemType.GAS_CUTTER.name) }
+    var sub by rememberSaveable { mutableStateOf("") }
+    var other by rememberSaveable { mutableStateOf("") }
     var inAt by rememberSaveable { mutableLongStateOf(initial?.inAt ?: System.currentTimeMillis()) }
     val itemType = ItemType.from(type)
     val items = remember { mutableStateListOf<Item>().apply { initial?.let { addAll(it.items) } } }
