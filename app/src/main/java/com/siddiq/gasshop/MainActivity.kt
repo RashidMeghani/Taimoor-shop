@@ -14,7 +14,6 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import com.siddiq.gasshop.ui.LocalDark
-import com.siddiq.gasshop.ui.OutDoneScreen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,7 +71,6 @@ private const val SCREEN_FORM = "form"
 private const val SCREEN_DETAIL = "detail"
 private const val SCREEN_SETTINGS = "settings"
 private const val SCREEN_OUT = "out"
-private const val SCREEN_OUT_DONE = "outdone"
 
 @Composable
 fun App(themeMode: Int, onThemeMode: (Int) -> Unit) {
@@ -124,7 +122,7 @@ fun App(themeMode: Int, onThemeMode: (Int) -> Unit) {
     BackHandler(enabled = screen != SCREEN_HOME && screen != SCREEN_SPLASH) {
         screen = when (screen) {
             SCREEN_FORM -> if (editing && selected != null) SCREEN_DETAIL else SCREEN_HOME
-            SCREEN_OUT, SCREEN_OUT_DONE -> SCREEN_DETAIL
+            SCREEN_OUT -> SCREEN_DETAIL
             else -> SCREEN_HOME
         }
     }
@@ -189,21 +187,9 @@ fun App(themeMode: Int, onThemeMode: (Int) -> Unit) {
                             )
                         )
                         reload()
-                        screen = SCREEN_OUT_DONE
+                        screen = SCREEN_DETAIL
                     },
                     onBack = { screen = SCREEN_DETAIL },
-                )
-            }
-        }
-
-        SCREEN_OUT_DONE -> {
-            if (selected == null) {
-                screen = SCREEN_HOME
-            } else {
-                OutDoneScreen(
-                    entry = selected,
-                    onDone = { screen = SCREEN_DETAIL },
-                    onHome = { screen = SCREEN_HOME },
                 )
             }
         }
