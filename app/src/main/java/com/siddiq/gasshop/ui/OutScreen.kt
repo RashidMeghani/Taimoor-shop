@@ -3,12 +3,12 @@ package com.siddiq.gasshop.ui
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.widget.Toast
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -16,7 +16,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,19 +36,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.siddiq.gasshop.data.Entry
 import java.util.Calendar
 
-/** Inventory OUT form: pick which items are going out, and when. */
+/**
+ * Inventory OUT form: for every item still in the shop choose how many are going out now, and when.
+ * [onConfirm] receives one quantity per item of the entry (0 = nothing out for that item).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OutScreen(entry: Entry, onConfirm: (indexes: List<Int>, outAt: Long) -> Unit, onBack: () -> Unit) {
+fun OutScreen(entry: Entry, onConfirm: (qtys: List<Int>, outAt: Long) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
-    val pendingIdx = entry.items.indices.filter { !entry.items[it].isOut }
-    val selected = remember { mutableStateListOf<Int>().apply { addAll(pendingIdx) } }
+    // Default: everything still in the shop goes out.
+    val qtys = remember { mutableStateListOf<Int>().apply { addAll(entry.items.map { it.remaining }) } }
     var outAt by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
+    val partial = entry.items.indices.any { qtys[it] < entry.items[it].remaining }
 
     fun pickDateTime() {
         val cal = Calendar.getInstance().apply { timeInMillis = outAt }
@@ -81,18 +85,31 @@ fun OutScreen(entry: Entry, onConfirm: (indexes: List<Int>, outAt: Long) -> Unit
         ) {
             Text(entry.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Text(entry.mobile, color = Color(0xFF455A64))
-            Text("Select the items going out now", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
-            pendingIdx.forEach { i ->
-                Row(
-                    Modifier.fillMaxWidth().clickable { if (i in selected) selected.remove(i) else selected.add(i) },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Checkbox(checked = i in selected, onCheckedChange = null)
-                    Text("  " + entry.items[i].title, fontSize = 17.sp, modifier = Modifier.padding(vertical = 8.dp))
+            Text("How many of each item are going out now?", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+            entry.items.forEachIndexed { i, item ->
+                if (item.remaining > 0) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(item.title, fontSize = 17.sp)
+                            Text("${item.remaining} in shop", fontSize = 12.sp, color = Color.Gray)
+                        }
+                        OutlinedButton(
+                            onClick = { if (qtys[i] > 0) qtys[i] = qtys[i] - 1 },
+                            modifier = Modifier.width(48.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+                        ) { Text("-", fontSize = 20.sp) }
+                        Text(
+                            qtys[i].toString(), fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center, modifier = Modifier.width(48.dp)
+                        )
+                        OutlinedButton(
+                            onClick = { if (qtys[i] < item.remaining) qtys[i] = qtys[i] + 1 },
+                            modifier = Modifier.width(48.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+                        ) { Text("+", fontSize = 20.sp) }
+                    }
                 }
             }
-            if (selected.size < pendingIdx.size) {
-                Text("Items not selected stay in the shop (entry will show as partial out).", color = PartialBar, fontSize = 13.sp)
+            if (partial) {
+                Text("Items not sent out stay in the shop (entry will show as partial out).", color = PartialBar, fontSize = 13.sp)
             }
 
             Text("Date & time out", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
@@ -103,10 +120,10 @@ fun OutScreen(entry: Entry, onConfirm: (indexes: List<Int>, outAt: Long) -> Unit
 
             Button(
                 onClick = {
-                    if (selected.isEmpty()) {
-                        Toast.makeText(context, "Select at least one item", Toast.LENGTH_SHORT).show()
+                    if (qtys.all { it == 0 }) {
+                        Toast.makeText(context, "Choose at least one item to send out", Toast.LENGTH_SHORT).show()
                     } else {
-                        onConfirm(selected.toList(), outAt)
+                        onConfirm(qtys.toList(), outAt)
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = OutBar),

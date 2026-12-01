@@ -50,7 +50,7 @@ fun DetailScreen(
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
     val bar = statusBar(entry.status)
-    val pending = entry.items.size - entry.outCount
+    val pending = entry.totalQty - entry.outQty
 
     Scaffold(
         topBar = {
@@ -70,7 +70,7 @@ fun DetailScreen(
             Text(
                 when (entry.status) {
                     Status.IN_SHOP -> "IN SHOP - nothing out yet"
-                    Status.PARTIAL -> "PARTIAL OUT - ${entry.outCount} of ${entry.items.size} items out"
+                    Status.PARTIAL -> "PARTIAL OUT - ${entry.outQty} of ${entry.totalQty} out"
                     Status.OUT -> "COMPLETED - all items out"
                 },
                 color = Color.White, fontWeight = FontWeight.Bold,
@@ -84,17 +84,17 @@ fun DetailScreen(
             entry.items.forEachIndexed { index, item ->
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                        .background(if (item.isOut) OutBg else InShopBg).padding(horizontal = 12.dp, vertical = 6.dp),
+                        .background(if (item.isOut) OutBg else if (item.outQty > 0) PartialBg else InShopBg).padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(item.title, fontSize = 17.sp)
+                        Text(item.label, fontSize = 17.sp)
                         Text(
-                            item.outAt?.let { "Out: " + formatDateTime(it) } ?: "In shop",
-                            fontSize = 12.sp, color = if (item.isOut) OutBar else InShopBar
+                            if (item.outQty == 0) "In shop" else "${item.outQty} of ${item.qty} out - " + formatDateTime(item.outAt ?: 0L),
+                            fontSize = 12.sp, color = if (item.isOut) OutBar else if (item.outQty > 0) PartialBar else InShopBar
                         )
                     }
-                    if (item.isOut) TextButton(onClick = { onUndoOut(index) }) { Text("Undo") }
+                    if (item.outQty > 0) TextButton(onClick = { onUndoOut(index) }) { Text("Undo") }
                 }
             }
 
@@ -103,7 +103,7 @@ fun DetailScreen(
                     onClick = onInventoryOut,
                     colors = ButtonDefaults.buttonColors(containerColor = OutBar),
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Inventory OUT ($pending in shop)", modifier = Modifier.padding(vertical = 6.dp)) }
+                ) { Text("Inventory OUT ($pending left in shop)", modifier = Modifier.padding(vertical = 6.dp)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("Edit") }

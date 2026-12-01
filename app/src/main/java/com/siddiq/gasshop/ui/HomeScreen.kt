@@ -169,14 +169,14 @@ fun EntryCard(e: Entry, onClick: () -> Unit) {
                 Text(e.mobile, fontSize = 14.sp, color = Color(0xFF455A64))
                 e.items.forEach { item ->
                     Text(
-                        (if (item.isOut) "\u2713 " else "\u2022 ") + item.title,
+                        (if (item.isOut) "\u2713 " else "\u2022 ") + item.label,
                         fontSize = 15.sp,
                         color = if (item.isOut) Color(0xFF2E7D32) else Color.Black,
                         modifier = Modifier.padding(top = 2.dp)
                     )
                 }
                 Text(
-                    "In: ${formatDateTime(e.inAt)}  |  Out: ${e.outCount} of ${e.items.size}",
+                    "In: ${formatDateTime(e.inAt)}  |  Out: ${e.outQty} of ${e.totalQty}",
                     fontSize = 12.sp, color = Color(0xFF607D8B), modifier = Modifier.padding(top = 4.dp)
                 )
             }

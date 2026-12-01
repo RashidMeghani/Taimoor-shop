@@ -8,7 +8,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Local SQLite storage. Works fully offline. */
-class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddiq.db", null, 1) {
+class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddiq.db", null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -25,18 +25,26 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
                 "item_type TEXT NOT NULL," +
                 "sub_type TEXT NOT NULL DEFAULT ''," +
                 "other_name TEXT NOT NULL DEFAULT ''," +
+                "qty INTEGER NOT NULL DEFAULT 1," +
+                "out_qty INTEGER NOT NULL DEFAULT 0," +
                 "out_at INTEGER)"
         )
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE items ADD COLUMN qty INTEGER NOT NULL DEFAULT 1")
+            db.execSQL("ALTER TABLE items ADD COLUMN out_qty INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("UPDATE items SET out_qty = 1 WHERE out_at IS NOT NULL")
+        }
+    }
 
     /** Newest first. */
     fun all(): List<Entry> {
         val db = readableDatabase
         val itemsByEntry = HashMap<Long, MutableList<Item>>()
         db.rawQuery(
-            "SELECT entry_id,item_type,sub_type,other_name,out_at FROM items ORDER BY id", null
+            "SELECT entry_id,item_type,sub_type,other_name,out_at,qty,out_qty FROM items ORDER BY id", null
         ).use { c ->
             while (c.moveToNext()) {
                 itemsByEntry.getOrPut(c.getLong(0)) { ArrayList() }.add(
@@ -45,6 +53,8 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
                         subType = c.getString(2),
                         otherName = c.getString(3),
                         outAt = if (c.isNull(4)) null else c.getLong(4),
+                        qty = c.getInt(5),
+                        outQty = c.getInt(6),
                     )
                 )
             }
@@ -74,6 +84,8 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
                     put("item_type", it.itemType.name)
                     put("sub_type", it.subType)
                     put("other_name", it.otherName)
+                    put("qty", it.qty)
+                    put("out_qty", it.outQty)
                     if (it.outAt == null) putNull("out_at") else put("out_at", it.outAt)
                 }
             )
@@ -110,6 +122,8 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
                         put("item_type", it.itemType.name)
                         put("sub_type", it.subType)
                         put("other_name", it.otherName)
+                    put("qty", it.qty)
+                    put("out_qty", it.outQty)
                         if (it.outAt == null) putNull("out_at") else put("out_at", it.outAt)
                     }
                 )
@@ -144,6 +158,8 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
                         .put("itemType", it.itemType.name)
                         .put("subType", it.subType)
                         .put("otherName", it.otherName)
+                        .put("qty", it.qty)
+                        .put("outQty", it.outQty)
                         .put("outAt", it.outAt ?: JSONObject.NULL)
                 )
             }
@@ -157,7 +173,7 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
         }
         return JSONObject()
             .put("app", "siddiq-gas-shop")
-            .put("version", 2)
+            .put("version", 3)
             .put("exportedAt", System.currentTimeMillis())
             .put("entries", arr)
             .toString(2)
@@ -181,6 +197,8 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
                         subType = it.optString("subType", ""),
                         otherName = it.optString("otherName", ""),
                         outAt = if (it.isNull("outAt")) null else it.getLong("outAt"),
+                        qty = it.optInt("qty", 1),
+                        outQty = it.optInt("outQty", if (it.isNull("outAt")) 0 else it.optInt("qty", 1)),
                     )
                 )
             }

@@ -61,6 +61,7 @@ fun FormScreen(initial: Entry?, onSave: (Entry) -> Unit, onBack: () -> Unit) {
     var type by rememberSaveable { mutableStateOf(ItemType.GAS_CUTTER.name) }
     var sub by rememberSaveable { mutableStateOf("") }
     var other by rememberSaveable { mutableStateOf("") }
+    var qty by rememberSaveable { mutableStateOf("1") }
     var inAt by rememberSaveable { mutableLongStateOf(initial?.inAt ?: System.currentTimeMillis()) }
     val itemType = ItemType.from(type)
     val items = remember { mutableStateListOf<Item>().apply { initial?.let { addAll(it.items) } } }
@@ -68,6 +69,7 @@ fun FormScreen(initial: Entry?, onSave: (Entry) -> Unit, onBack: () -> Unit) {
     /** Builds the item currently chosen in the picker, or returns an error text. */
     fun currentItem(): Pair<Item?, String?> {
         val err = when {
+            (qty.toIntOrNull() ?: 0) < 1 -> "Enter quantity (1 or more)"
             itemType == ItemType.GAS_REGULATOR && sub !in REGULATOR_GASES -> "Select the gas type"
             itemType == ItemType.CUTTING_MACHINE && sub !in MACHINE_KINDS -> "Select straight or profile"
             itemType == ItemType.OTHER && other.isBlank() -> "Enter the item name"
@@ -79,6 +81,7 @@ fun FormScreen(initial: Entry?, onSave: (Entry) -> Unit, onBack: () -> Unit) {
                 itemType = itemType,
                 subType = if (itemType == ItemType.GAS_REGULATOR || itemType == ItemType.CUTTING_MACHINE) sub else "",
                 otherName = if (itemType == ItemType.OTHER) other.trim() else "",
+                qty = qty.toInt(),
             ),
             null
         )
@@ -104,6 +107,7 @@ fun FormScreen(initial: Entry?, onSave: (Entry) -> Unit, onBack: () -> Unit) {
         } else {
             items.add(item)
             other = ""
+            qty = "1"
         }
     }
 
@@ -151,7 +155,7 @@ fun FormScreen(initial: Entry?, onSave: (Entry) -> Unit, onBack: () -> Unit) {
             Text("Items for repair", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
             items.forEachIndexed { index, it ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${index + 1}. ${it.title}" + (if (it.isOut) " (out)" else ""), modifier = Modifier.weight(1f))
+                    Text("${index + 1}. ${it.label}", modifier = Modifier.weight(1f))
                     IconButton(onClick = { items.removeAt(index) }) { Icon(Icons.Default.Clear, "Remove item") }
                 }
             }
@@ -196,6 +200,13 @@ fun FormScreen(initial: Entry?, onSave: (Entry) -> Unit, onBack: () -> Unit) {
                 )
             }
 
+            OutlinedTextField(
+                value = qty,
+                onValueChange = { qty = it.filter { c -> c.isDigit() }.take(4) },
+                label = { Text("Quantity") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth()
+            )
             OutlinedButton(onClick = { addCurrentItem() }, modifier = Modifier.fillMaxWidth()) { Text("+ Add item to this entry") }
 
             Text("Date & time in", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))

@@ -137,7 +137,7 @@ fun App() {
                     onEdit = { editing = true; screen = SCREEN_FORM },
                     onInventoryOut = { screen = SCREEN_OUT },
                     onUndoOut = { idx ->
-                        db.update(selected.copy(items = selected.items.mapIndexed { i, it -> if (i == idx) it.copy(outAt = null) else it }))
+                        db.update(selected.copy(items = selected.items.mapIndexed { i, it -> if (i == idx) it.copy(outQty = 0, outAt = null) else it }))
                         reload()
                     },
                     onDelete = { db.delete(selected.id); reload(); screen = SCREEN_HOME },
@@ -151,8 +151,15 @@ fun App() {
             } else {
                 OutScreen(
                     entry = selected,
-                    onConfirm = { idxs, outAt ->
-                        db.update(selected.copy(items = selected.items.mapIndexed { i, it -> if (i in idxs) it.copy(outAt = outAt) else it }))
+                    onConfirm = { qtys, outAt ->
+                        db.update(
+                            selected.copy(
+                                items = selected.items.mapIndexed { i, it ->
+                                    val q = qtys.getOrElse(i) { 0 }
+                                    if (q > 0) it.copy(outQty = (it.outQty + q).coerceAtMost(it.qty), outAt = outAt) else it
+                                }
+                            )
+                        )
                         reload()
                         screen = SCREEN_DETAIL
                     },
