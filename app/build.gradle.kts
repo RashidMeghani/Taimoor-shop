@@ -16,9 +16,23 @@ android {
         versionName = "1.0"
     }
 
+    // One fixed key for every build, so a new APK installs over the old one and keeps its data.
+    signingConfigs {
+        create("shared") {
+            storeFile = file("siddiq-release.jks")
+            storePassword = "siddiqgas2026"
+            keyAlias = "siddiq"
+            keyPassword = "siddiqgas2026"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("shared")
+        }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("shared")
         }
     }
     compileOptions {
