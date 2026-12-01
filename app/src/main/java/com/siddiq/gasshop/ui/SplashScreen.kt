@@ -1,6 +1,10 @@
 package com.siddiq.gasshop.ui
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.siddiq.gasshop.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,62 +42,24 @@ fun SplashScreen(onDone: () -> Unit) {
             .fillMaxSize()
             .clickable { onDone() }
     ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            drawRect(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF0B1118), Color(0xFF1B2631), Color(0xFF3A2410))
-                )
-            )
-            // Workshop floor glow
-            drawRect(
-                Brush.verticalGradient(
-                    listOf(Color.Transparent, Color(0x66FF8F00)),
-                    startY = h * 0.65f, endY = h
-                )
-            )
-            // Gas cylinders
-            fun cylinder(cx: Float, base: Float, cw: Float, ch: Float, color: Color) {
-                drawRoundRect(color, Offset(cx - cw / 2, base - ch), Size(cw, ch), CornerRadius(cw / 2.2f))
-                drawRect(Color(0xFF9AA5B1), Offset(cx - cw * 0.15f, base - ch - cw * 0.25f), Size(cw * 0.3f, cw * 0.3f))
-                drawRect(Color(0x33000000), Offset(cx - cw / 2, base - ch * 0.55f), Size(cw, ch * 0.05f))
-            }
-            cylinder(w * 0.12f, h * 0.97f, w * 0.14f, h * 0.30f, Color(0xFF1565C0))
-            cylinder(w * 0.28f, h * 0.97f, w * 0.14f, h * 0.26f, Color(0xFFC62828))
-            cylinder(w * 0.88f, h * 0.97f, w * 0.14f, h * 0.30f, Color(0xFF2E7D32))
-            cylinder(w * 0.72f, h * 0.97f, w * 0.14f, h * 0.26f, Color(0xFF6D4C41))
-            // Cutting torch flame
-            val fx = w * 0.5f
-            val fy = h * 0.80f
-            val flame = Path().apply {
-                moveTo(fx, fy - h * 0.14f)
-                cubicTo(fx + w * 0.10f, fy - h * 0.05f, fx + w * 0.12f, fy, fx, fy + h * 0.06f)
-                cubicTo(fx - w * 0.12f, fy, fx - w * 0.10f, fy - h * 0.05f, fx, fy - h * 0.14f)
-                close()
-            }
-            drawPath(flame, Brush.verticalGradient(listOf(Color(0xFFFFD54F), Color(0xFFFF6F00)), fy - h * 0.14f, fy + h * 0.06f))
-            val inner = Path().apply {
-                moveTo(fx, fy - h * 0.06f)
-                cubicTo(fx + w * 0.05f, fy - h * 0.02f, fx + w * 0.05f, fy + h * 0.01f, fx, fy + h * 0.045f)
-                cubicTo(fx - w * 0.05f, fy + h * 0.01f, fx - w * 0.05f, fy - h * 0.02f, fx, fy - h * 0.06f)
-                close()
-            }
-            drawPath(inner, Color(0xFF4FC3F7))
-            // Sparks
-            val sparks = listOf(
-                0.40f to 0.70f, 0.60f to 0.68f, 0.46f to 0.62f, 0.56f to 0.60f,
-                0.36f to 0.76f, 0.64f to 0.75f, 0.50f to 0.56f
-            )
-            for ((sx, sy) in sparks) drawCircle(Color(0xFFFFCA28), 4f, Offset(w * sx, h * sy))
-        }
+        Image(
+            painter = painterResource(R.drawable.splash_bg),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(horizontal = 28.dp, vertical = 90.dp),
+                .padding(horizontal = 28.dp, vertical = 56.dp),
             verticalArrangement = Arrangement.Top,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            Image(
+                painter = painterResource(R.drawable.logo),
+                contentDescription = "Logo",
+                modifier = Modifier.size(104.dp).padding(bottom = 10.dp)
+            )
             Text(
                 "Siddiq",
                 style = TextStyle(
