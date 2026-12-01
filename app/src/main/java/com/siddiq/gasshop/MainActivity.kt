@@ -1,0 +1,155 @@
+package com.siddiq.gasshop
+
+import android.content.Context
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import com.siddiq.gasshop.data.Db
+import com.siddiq.gasshop.data.Entry
+import com.siddiq.gasshop.ui.DetailScreen
+import com.siddiq.gasshop.ui.FormScreen
+import com.siddiq.gasshop.ui.HomeScreen
+import com.siddiq.gasshop.ui.SettingsScreen
+import com.siddiq.gasshop.ui.SplashScreen
+import com.siddiq.gasshop.ui.formatFileDate
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFFEF6C00))) {
+                App()
+            }
+        }
+    }
+}
+
+private const val SCREEN_SPLASH = "splash"
+private const val SCREEN_HOME = "home"
+private const val SCREEN_FORM = "form"
+private const val SCREEN_DETAIL = "detail"
+private const val SCREEN_SETTINGS = "settings"
+
+@Composable
+fun App() {
+    val context = LocalContext.current
+    val db = remember { Db(context) }
+    val prefs = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
+
+    var entries by remember { mutableStateOf(db.all()) }
+    fun reload() { entries = db.all() }
+
+    var screen by rememberSaveable { mutableStateOf(SCREEN_SPLASH) }
+    var selectedId by rememberSaveable { mutableStateOf(0L) }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var searchByMobile by remember { mutableStateOf(prefs.getBoolean("search_mobile", false)) }
+    var lastBackup by remember { mutableStateOf(prefs.getLong("last_backup", 0L)) }
+
+    val selected: Entry? = entries.firstOrNull { it.id == selectedId }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.openOutputStream(uri)?.use { it.write(db.exportJson().toByteArray(Charsets.UTF_8)) }
+                lastBackup = System.currentTimeMillis()
+                prefs.edit().putLong("last_backup", lastBackup).apply()
+                Toast.makeText(context, "Backup saved", Toast.LENGTH_LONG).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, "Backup failed: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val text = context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                    ?: throw IllegalStateException("Cannot read file")
+                val n = db.importJson(text)
+                reload()
+                Toast.makeText(context, "Restored $n entries", Toast.LENGTH_LONG).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, "Restore failed: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    BackHandler(enabled = screen != SCREEN_HOME && screen != SCREEN_SPLASH) {
+        screen = when (screen) {
+            SCREEN_FORM -> if (editing && selected != null) SCREEN_DETAIL else SCREEN_HOME
+            else -> SCREEN_HOME
+        }
+    }
+
+    when (screen) {
+        SCREEN_SPLASH -> SplashScreen { screen = SCREEN_HOME }
+
+        SCREEN_HOME -> HomeScreen(
+            entries = entries,
+            searchByMobile = searchByMobile,
+            onAdd = { editing = false; screen = SCREEN_FORM },
+            onOpen = { selectedId = it.id; screen = SCREEN_DETAIL },
+            onSettings = { screen = SCREEN_SETTINGS },
+        )
+
+        SCREEN_FORM -> FormScreen(
+            initial = if (editing) selected else null,
+            onSave = { e ->
+                if (editing && e.id != 0L) {
+                    db.update(e)
+                    screen = SCREEN_DETAIL
+                } else {
+                    db.insert(e)
+                    screen = SCREEN_HOME
+                }
+                reload()
+            },
+            onBack = { screen = if (editing && selected != null) SCREEN_DETAIL else SCREEN_HOME },
+        )
+
+        SCREEN_DETAIL -> {
+            if (selected == null) {
+                screen = SCREEN_HOME
+            } else {
+                DetailScreen(
+                    entry = selected,
+                    onBack = { screen = SCREEN_HOME },
+                    onEdit = { editing = true; screen = SCREEN_FORM },
+                    onMarkOut = { db.update(selected.copy(outAt = System.currentTimeMillis())); reload() },
+                    onUndoOut = { db.update(selected.copy(outAt = null)); reload() },
+                    onDelete = { db.delete(selected.id); reload(); screen = SCREEN_HOME },
+                )
+            }
+        }
+
+        SCREEN_SETTINGS -> SettingsScreen(
+            searchByMobile = searchByMobile,
+            onSearchByMobile = {
+                searchByMobile = it
+                prefs.edit().putBoolean("search_mobile", it).apply()
+            },
+            entryCount = entries.size,
+            lastBackup = lastBackup,
+            onExport = { exportLauncher.launch("siddiq-gas-backup-${formatFileDate(System.currentTimeMillis())}.json") },
+            onImportConfirmed = { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*")) },
+            onBack = { screen = SCREEN_HOME },
+        )
+    }
+}

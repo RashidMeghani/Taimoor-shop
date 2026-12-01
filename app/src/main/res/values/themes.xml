@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.Siddiq" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#1B2631</item>
+        <item name="android:windowBackground">#FFFFFF</item>
+    </style>
+</resources>
