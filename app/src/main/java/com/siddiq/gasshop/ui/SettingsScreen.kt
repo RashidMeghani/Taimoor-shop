@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -17,6 +18,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -39,6 +41,8 @@ import androidx.compose.ui.unit.sp
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
+    themeMode: Int,
+    onThemeMode: (Int) -> Unit,
     searchByMobile: Boolean,
     onSearchByMobile: (Boolean) -> Unit,
     entryCount: Int,
@@ -60,41 +64,47 @@ fun SettingsScreen(
             )
         }
     ) { pad ->
-        Column(
-            Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text("Search on home screen by", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Row(
-                Modifier.fillMaxWidth().clickable { onSearchByMobile(false) },
-                verticalAlignment = Alignment.CenterVertically
-            ) { RadioButton(selected = !searchByMobile, onClick = null); Text("  Customer name") }
-            Row(
-                Modifier.fillMaxWidth().clickable { onSearchByMobile(true) },
-                verticalAlignment = Alignment.CenterVertically
-            ) { RadioButton(selected = searchByMobile, onClick = null); Text("  Mobile number") }
+        Column(Modifier.padding(pad).fillMaxSize()) {
+            // Settings options (scroll if the screen is small)
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Search on home screen by", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Choice("Customer name", !searchByMobile) { onSearchByMobile(false) }
+                Choice("Mobile number", searchByMobile) { onSearchByMobile(true) }
 
-            HorizontalDivider(Modifier.padding(vertical = 12.dp))
+                HorizontalDivider(Modifier.padding(vertical = 12.dp))
 
-            Text("Backup & restore", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Text(
-                "Your data is stored only on this phone. Save a backup file regularly, " +
-                    "and keep a copy somewhere safe (Google Drive, WhatsApp to yourself, USB). " +
-                    "On a new phone, install the app and tap Restore.",
-                color = Color(0xFF455A64)
-            )
-            Text(
-                "Entries on this phone: $entryCount\nLast backup: " +
-                    (if (lastBackup > 0) formatDateTime(lastBackup) else "never"),
-                fontWeight = FontWeight.Medium
-            )
-            Button(
-                onClick = onExport,
-                colors = ButtonDefaults.buttonColors(containerColor = Orange),
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Save backup file", modifier = Modifier.padding(vertical = 6.dp)) }
-            OutlinedButton(onClick = { confirmImport = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("Restore from backup file", modifier = Modifier.padding(vertical = 6.dp))
+                Text("App theme", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Choice("Light", themeMode == 1) { onThemeMode(1) }
+                Choice("Dark", themeMode == 2) { onThemeMode(2) }
+                Choice("Same as phone", themeMode == 0) { onThemeMode(0) }
+            }
+
+            // Backup section stays at the bottom of the page
+            HorizontalDivider()
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Backup & restore", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(
+                    "Your data is stored only on this phone. Save a backup file regularly and keep a copy " +
+                        "somewhere safe (Google Drive, WhatsApp to yourself, USB). On a new phone, install " +
+                        "the app and tap Restore.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp
+                )
+                Text(
+                    "Entries on this phone: $entryCount   |   Last backup: " +
+                        (if (lastBackup > 0) formatDateTime(lastBackup) else "never"),
+                    fontWeight = FontWeight.Medium, fontSize = 13.sp
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(
+                        onClick = onExport,
+                        colors = ButtonDefaults.buttonColors(containerColor = Orange),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Save backup") }
+                    OutlinedButton(onClick = { confirmImport = true }, modifier = Modifier.weight(1f)) { Text("Restore") }
+                }
             }
         }
     }
@@ -107,5 +117,16 @@ fun SettingsScreen(
             confirmButton = { TextButton(onClick = { confirmImport = false; onImportConfirmed() }) { Text("Choose file") } },
             dismissButton = { TextButton(onClick = { confirmImport = false }) { Text("Cancel") } }
         )
+    }
+}
+
+@Composable
+private fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Text("  $label", modifier = Modifier.padding(vertical = 6.dp))
     }
 }

@@ -84,7 +84,7 @@ fun DetailScreen(
             entry.items.forEachIndexed { index, item ->
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                        .background(if (item.isOut) OutBg else if (item.outQty > 0) PartialBg else InShopBg).padding(horizontal = 12.dp, vertical = 6.dp),
+                        .background(statusBg(if (item.isOut) Status.OUT else if (item.outQty > 0) Status.PARTIAL else Status.IN_SHOP)).padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {

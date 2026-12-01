@@ -19,6 +19,15 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.CircleShape
+import com.siddiq.gasshop.data.Status
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -84,7 +93,7 @@ fun OutScreen(entry: Entry, onConfirm: (qtys: List<Int>, outAt: Long) -> Unit, o
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(entry.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text(entry.mobile, color = Color(0xFF455A64))
+            Text(entry.mobile, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("How many of each item are going out now?", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
             entry.items.forEachIndexed { i, item ->
                 if (item.remaining > 0) {
@@ -129,6 +138,49 @@ fun OutScreen(entry: Entry, onConfirm: (qtys: List<Int>, outAt: Long) -> Unit, o
                 colors = ButtonDefaults.buttonColors(containerColor = OutBar),
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
             ) { Text("Save - Items Out", modifier = Modifier.padding(vertical = 6.dp)) }
+        }
+    }
+}
+
+/** Shown after items were saved as out. Done goes back to the entry, Home goes to the list. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun OutDoneScreen(entry: Entry, onDone: () -> Unit, onHome: () -> Unit) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Inventory Out", fontWeight = FontWeight.Bold) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Navy, titleContentColor = Color.White)
+            )
+        }
+    ) { pad ->
+        Column(
+            Modifier.padding(pad).padding(24.dp).fillMaxSize(),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(Modifier.size(88.dp).background(OutBar, CircleShape), contentAlignment = Alignment.Center) {
+                Text("\u2713", color = Color.White, fontSize = 52.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(20.dp))
+            Text("Items sent out successfully", fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(8.dp))
+            Text(entry.name, fontSize = 18.sp)
+            Text(
+                if (entry.status == Status.OUT) "All items are out - entry completed."
+                else "${entry.totalQty - entry.outQty} still in shop - entry marked partial out.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+            Spacer(Modifier.height(32.dp))
+            Button(
+                onClick = onDone,
+                colors = ButtonDefaults.buttonColors(containerColor = OutBar),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Done", modifier = Modifier.padding(vertical = 6.dp)) }
+            OutlinedButton(onClick = onHome, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                Text("Home", modifier = Modifier.padding(vertical = 6.dp))
+            }
         }
     }
 }

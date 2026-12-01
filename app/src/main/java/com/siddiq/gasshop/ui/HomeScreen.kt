@@ -155,7 +155,7 @@ fun EntryCard(e: Entry, onClick: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable(onClick = onClick),
         shape = RoundedCornerShape(10.dp),
-        colors = CardDefaults.cardColors(containerColor = bg),
+        colors = CardDefaults.cardColors(containerColor = bg, contentColor = MaterialTheme.colorScheme.onSurface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Row(Modifier.height(IntrinsicSize.Min)) {
@@ -166,12 +166,12 @@ fun EntryCard(e: Entry, onClick: () -> Unit) {
                     Box(Modifier.size(9.dp).background(bar, CircleShape))
                     Text("  " + statusLabel(e.status), color = bar, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
-                Text(e.mobile, fontSize = 14.sp, color = Color(0xFF455A64))
+                Text(e.mobile, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 e.items.forEach { item ->
                     Text(
                         (if (item.isOut) "\u2713 " else "\u2022 ") + item.label,
                         fontSize = 15.sp,
-                        color = if (item.isOut) Color(0xFF2E7D32) else Color.Black,
+                        color = if (item.isOut) (if (LocalDark.current) Color(0xFF81C784) else Color(0xFF2E7D32)) else MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(top = 2.dp)
                     )
                 }

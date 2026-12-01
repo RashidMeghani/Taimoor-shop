@@ -9,7 +9,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import com.siddiq.gasshop.ui.LocalDark
+import com.siddiq.gasshop.ui.OutDoneScreen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,12 +34,33 @@ import com.siddiq.gasshop.ui.SettingsScreen
 import com.siddiq.gasshop.ui.SplashScreen
 import com.siddiq.gasshop.ui.formatFileDate
 
+private val LightScheme = lightColorScheme(primary = Color(0xFFEF6C00))
+private val DarkScheme = darkColorScheme(
+    primary = Color(0xFFFF8F00), onPrimary = Color.White,
+    background = Color(0xFF10151A), onBackground = Color(0xFFE8EAED),
+    surface = Color(0xFF1A2128), onSurface = Color(0xFFE8EAED),
+    surfaceVariant = Color(0xFF2A333B), onSurfaceVariant = Color(0xFFB0BEC5),
+    secondaryContainer = Color(0xFF5A3A12), onSecondaryContainer = Color(0xFFFFE0B2),
+)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFFEF6C00))) {
-                App()
+            val prefs = remember { getSharedPreferences("settings", Context.MODE_PRIVATE) }
+            var themeMode by remember { mutableStateOf(prefs.getInt("theme_mode", 0)) } // 0 phone, 1 light, 2 dark
+            val dark = when (themeMode) {
+                1 -> false
+                2 -> true
+                else -> isSystemInDarkTheme()
+            }
+            MaterialTheme(colorScheme = if (dark) DarkScheme else LightScheme) {
+                CompositionLocalProvider(LocalDark provides dark) {
+                    App(themeMode) {
+                        themeMode = it
+                        prefs.edit().putInt("theme_mode", it).apply()
+                    }
+                }
             }
         }
     }
@@ -46,9 +72,10 @@ private const val SCREEN_FORM = "form"
 private const val SCREEN_DETAIL = "detail"
 private const val SCREEN_SETTINGS = "settings"
 private const val SCREEN_OUT = "out"
+private const val SCREEN_OUT_DONE = "outdone"
 
 @Composable
-fun App() {
+fun App(themeMode: Int, onThemeMode: (Int) -> Unit) {
     val context = LocalContext.current
     val db = remember { Db(context) }
     val prefs = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
@@ -97,7 +124,7 @@ fun App() {
     BackHandler(enabled = screen != SCREEN_HOME && screen != SCREEN_SPLASH) {
         screen = when (screen) {
             SCREEN_FORM -> if (editing && selected != null) SCREEN_DETAIL else SCREEN_HOME
-            SCREEN_OUT -> SCREEN_DETAIL
+            SCREEN_OUT, SCREEN_OUT_DONE -> SCREEN_DETAIL
             else -> SCREEN_HOME
         }
     }
@@ -162,14 +189,28 @@ fun App() {
                             )
                         )
                         reload()
-                        screen = SCREEN_DETAIL
+                        screen = SCREEN_OUT_DONE
                     },
                     onBack = { screen = SCREEN_DETAIL },
                 )
             }
         }
 
+        SCREEN_OUT_DONE -> {
+            if (selected == null) {
+                screen = SCREEN_HOME
+            } else {
+                OutDoneScreen(
+                    entry = selected,
+                    onDone = { screen = SCREEN_DETAIL },
+                    onHome = { screen = SCREEN_HOME },
+                )
+            }
+        }
+
         SCREEN_SETTINGS -> SettingsScreen(
+            themeMode = themeMode,
+            onThemeMode = onThemeMode,
             searchByMobile = searchByMobile,
             onSearchByMobile = {
                 searchByMobile = it

@@ -1,5 +1,7 @@
 package com.siddiq.gasshop.ui
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -20,10 +22,17 @@ fun statusBar(s: com.siddiq.gasshop.data.Status): Color = when (s) {
     com.siddiq.gasshop.data.Status.OUT -> OutBar
 }
 
-fun statusBg(s: com.siddiq.gasshop.data.Status): Color = when (s) {
-    com.siddiq.gasshop.data.Status.IN_SHOP -> InShopBg
-    com.siddiq.gasshop.data.Status.PARTIAL -> PartialBg
-    com.siddiq.gasshop.data.Status.OUT -> OutBg
+/** True when the dark theme is active (set once in MainActivity). */
+val LocalDark = staticCompositionLocalOf { false }
+
+@Composable
+fun statusBg(s: com.siddiq.gasshop.data.Status): Color {
+    val dark = LocalDark.current
+    return when (s) {
+        com.siddiq.gasshop.data.Status.IN_SHOP -> if (dark) Color(0xFF3B2B14) else InShopBg
+        com.siddiq.gasshop.data.Status.PARTIAL -> if (dark) Color(0xFF14293F) else PartialBg
+        com.siddiq.gasshop.data.Status.OUT -> if (dark) Color(0xFF16331F) else OutBg
+    }
 }
 
 fun statusLabel(s: com.siddiq.gasshop.data.Status): String = when (s) {
