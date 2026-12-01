@@ -15,6 +15,20 @@ enum class ItemType(val label: String) {
 val REGULATOR_GASES = listOf("Oxygen", "CO2", "Nitrogen", "Acetylene", "LPG")
 val MACHINE_KINDS = listOf("Straight", "Profile")
 
+/** A batch of an item going out. */
+data class OutRecord(val qty: Int, val at: Long)
+
+fun encodeOuts(list: List<OutRecord>): String = list.joinToString(";") { "${it.qty}:${it.at}" }
+
+fun decodeOuts(text: String?): List<OutRecord> =
+    if (text.isNullOrEmpty()) emptyList()
+    else text.split(";").mapNotNull { p ->
+        val parts = p.split(":")
+        val q = parts.getOrNull(0)?.toIntOrNull()
+        val t = parts.getOrNull(1)?.toLongOrNull()
+        if (q != null && t != null) OutRecord(q, t) else null
+    }
+
 /** One kind of item brought for repair, with a quantity (e.g. 10 gas cutters). */
 data class Item(
     val itemType: ItemType,
@@ -24,11 +38,12 @@ data class Item(
     val otherName: String = "",
     /** How many of this item came in. */
     val qty: Int = 1,
-    /** How many of them have gone out so far. */
-    val outQty: Int = 0,
-    /** Time of the latest out for this item (epoch millis). */
-    val outAt: Long? = null,
+    /** Every batch that went out, oldest first (quantity and date/time of each). */
+    val outs: List<OutRecord> = emptyList(),
 ) {
+    val outQty: Int get() = outs.sumOf { it.qty }
+    /** Time of the latest out. */
+    val outAt: Long? get() = outs.lastOrNull()?.at
     val isOut: Boolean get() = outQty >= qty
     val remaining: Int get() = qty - outQty
 

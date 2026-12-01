@@ -90,11 +90,11 @@ fun DetailScreen(
                     Column(Modifier.weight(1f)) {
                         Text(item.label, fontSize = 17.sp)
                         Text(
-                            if (item.outQty == 0) "In shop" else "${item.outQty} of ${item.qty} out - " + formatDateTime(item.outAt ?: 0L),
+                            if (item.outs.isEmpty()) "In shop" else item.outs.joinToString("\n") { "${it.qty} out - " + formatDateTime(it.at) } + (if (item.remaining > 0) "\n${item.remaining} still in shop" else ""),
                             fontSize = 12.sp, color = if (item.isOut) OutBar else if (item.outQty > 0) PartialBar else InShopBar
                         )
                     }
-                    if (item.outQty > 0) TextButton(onClick = { onUndoOut(index) }) { Text("Undo") }
+                    if (item.outQty > 0) TextButton(onClick = { onUndoOut(index) }) { Text("Undo last") }
                 }
             }
 

@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.siddiq.gasshop.data.Db
 import com.siddiq.gasshop.data.Entry
+import com.siddiq.gasshop.data.OutRecord
 import com.siddiq.gasshop.ui.DetailScreen
 import com.siddiq.gasshop.ui.FormScreen
 import com.siddiq.gasshop.ui.HomeScreen
@@ -137,7 +138,7 @@ fun App() {
                     onEdit = { editing = true; screen = SCREEN_FORM },
                     onInventoryOut = { screen = SCREEN_OUT },
                     onUndoOut = { idx ->
-                        db.update(selected.copy(items = selected.items.mapIndexed { i, it -> if (i == idx) it.copy(outQty = 0, outAt = null) else it }))
+                        db.update(selected.copy(items = selected.items.mapIndexed { i, it -> if (i == idx) it.copy(outs = it.outs.dropLast(1)) else it }))
                         reload()
                     },
                     onDelete = { db.delete(selected.id); reload(); screen = SCREEN_HOME },
@@ -156,7 +157,7 @@ fun App() {
                             selected.copy(
                                 items = selected.items.mapIndexed { i, it ->
                                     val q = qtys.getOrElse(i) { 0 }
-                                    if (q > 0) it.copy(outQty = (it.outQty + q).coerceAtMost(it.qty), outAt = outAt) else it
+                                    if (q > 0) it.copy(outs = it.outs + OutRecord(q.coerceAtMost(it.remaining), outAt)) else it
                                 }
                             )
                         )

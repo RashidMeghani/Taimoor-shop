@@ -8,7 +8,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Local SQLite storage. Works fully offline. */
-class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddiq.db", null, 2) {
+class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddiq.db", null, 3) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -26,6 +26,7 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
                 "sub_type TEXT NOT NULL DEFAULT ''," +
                 "other_name TEXT NOT NULL DEFAULT ''," +
                 "qty INTEGER NOT NULL DEFAULT 1," +
+                "outs TEXT NOT NULL DEFAULT ''," +
                 "out_qty INTEGER NOT NULL DEFAULT 0," +
                 "out_at INTEGER)"
         )
@@ -37,6 +38,10 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
             db.execSQL("ALTER TABLE items ADD COLUMN out_qty INTEGER NOT NULL DEFAULT 0")
             db.execSQL("UPDATE items SET out_qty = 1 WHERE out_at IS NOT NULL")
         }
+        if (oldVersion < 3) {
+            db.execSQL("ALTER TABLE items ADD COLUMN outs TEXT NOT NULL DEFAULT ''")
+            db.execSQL("UPDATE items SET outs = out_qty || ':' || out_at WHERE out_qty > 0 AND out_at IS NOT NULL")
+        }
     }
 
     /** Newest first. */
@@ -44,7 +49,7 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
         val db = readableDatabase
         val itemsByEntry = HashMap<Long, MutableList<Item>>()
         db.rawQuery(
-            "SELECT entry_id,item_type,sub_type,other_name,out_at,qty,out_qty FROM items ORDER BY id", null
+            "SELECT entry_id,item_type,sub_type,other_name,out_at,qty,out_qty,outs FROM items ORDER BY id", null
         ).use { c ->
             while (c.moveToNext()) {
                 itemsByEntry.getOrPut(c.getLong(0)) { ArrayList() }.add(
@@ -52,9 +57,8 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
                         itemType = ItemType.from(c.getString(1)),
                         subType = c.getString(2),
                         otherName = c.getString(3),
-                        outAt = if (c.isNull(4)) null else c.getLong(4),
                         qty = c.getInt(5),
-                        outQty = c.getInt(6),
+                        outs = decodeOuts(c.getString(7)),
                     )
                 )
             }
@@ -86,7 +90,9 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
                     put("other_name", it.otherName)
                     put("qty", it.qty)
                     put("out_qty", it.outQty)
-                    if (it.outAt == null) putNull("out_at") else put("out_at", it.outAt)
+                    put("outs", encodeOuts(it.outs))
+                    val lastOut = it.outAt
+                    if (lastOut == null) putNull("out_at") else put("out_at", lastOut)
                 }
             )
         }
@@ -124,7 +130,9 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
                         put("other_name", it.otherName)
                     put("qty", it.qty)
                     put("out_qty", it.outQty)
-                        if (it.outAt == null) putNull("out_at") else put("out_at", it.outAt)
+                    put("outs", encodeOuts(it.outs))
+                    val lastOut = it.outAt
+                    if (lastOut == null) putNull("out_at") else put("out_at", lastOut)
                     }
                 )
             }
@@ -148,6 +156,19 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
 
     // ---- Backup / restore ----
 
+    private fun parseOutsJson(o: JSONObject): List<OutRecord> {
+        val arr = o.optJSONArray("outs")
+        if (arr != null) {
+            return (0 until arr.length()).map { i ->
+                val r = arr.getJSONObject(i)
+                OutRecord(r.getInt("qty"), r.getLong("at"))
+            }
+        }
+        // Older backup files had a single outQty/outAt pair.
+        val oq = o.optInt("outQty", if (o.isNull("outAt")) 0 else o.optInt("qty", 1))
+        return if (oq > 0 && !o.isNull("outAt")) listOf(OutRecord(oq, o.getLong("outAt"))) else emptyList()
+    }
+
     fun exportJson(): String {
         val arr = JSONArray()
         for (e in all()) {
@@ -159,8 +180,10 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
                         .put("subType", it.subType)
                         .put("otherName", it.otherName)
                         .put("qty", it.qty)
-                        .put("outQty", it.outQty)
-                        .put("outAt", it.outAt ?: JSONObject.NULL)
+                        .put(
+                            "outs",
+                            JSONArray().apply { it.outs.forEach { o -> put(JSONObject().put("qty", o.qty).put("at", o.at)) } }
+                        )
                 )
             }
             arr.put(
@@ -173,7 +196,7 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
         }
         return JSONObject()
             .put("app", "siddiq-gas-shop")
-            .put("version", 3)
+            .put("version", 4)
             .put("exportedAt", System.currentTimeMillis())
             .put("entries", arr)
             .toString(2)
@@ -196,9 +219,8 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
                         itemType = ItemType.from(it.getString("itemType")),
                         subType = it.optString("subType", ""),
                         otherName = it.optString("otherName", ""),
-                        outAt = if (it.isNull("outAt")) null else it.getLong("outAt"),
                         qty = it.optInt("qty", 1),
-                        outQty = it.optInt("outQty", if (it.isNull("outAt")) 0 else it.optInt("qty", 1)),
+                        outs = parseOutsJson(it),
                     )
                 )
             }
