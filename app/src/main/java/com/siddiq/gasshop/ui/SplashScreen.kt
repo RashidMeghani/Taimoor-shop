@@ -1,6 +1,12 @@
 package com.siddiq.gasshop.ui
 
+import android.graphics.Typeface
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -61,32 +67,41 @@ fun SplashScreen(onDone: () -> Unit) {
                 modifier = Modifier.size(104.dp).padding(bottom = 10.dp)
             )
             Text(
-                "Siddiq",
+                "SIDDIQ",
                 style = TextStyle(
-                    color = Color(0xFFFFB300), fontSize = 46.sp, fontWeight = FontWeight.ExtraBold,
-                    shadow = Shadow(Color.Black, Offset(2f, 3f), 8f)
+                    brush = Brush.verticalGradient(listOf(Color(0xFFFFE9A8), Color(0xFFFFB300), Color(0xFFE65100))),
+                    fontSize = 50.sp,
+                    fontFamily = FontFamily(Typeface.create("sans-serif-black", Typeface.NORMAL)),
+                    letterSpacing = 9.sp,
+                    shadow = Shadow(Color.Black, Offset(2f, 4f), 10f)
                 )
             )
+            Spacer(Modifier.height(10.dp))
+            Box(Modifier.width(150.dp).height(2.dp).background(Color(0xFFFFB300)))
+            Spacer(Modifier.height(14.dp))
             Text(
-                "Gas Cutting Equipments",
+                "GAS CUTTING EQUIPMENTS",
                 textAlign = TextAlign.Center,
                 style = TextStyle(
-                    color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold,
+                    color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Serif, letterSpacing = 2.sp,
                     shadow = Shadow(Color.Black, Offset(2f, 3f), 8f)
                 )
             )
             Text(
-                "& Regulators",
+                "& REGULATORS",
                 textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 4.dp),
                 style = TextStyle(
-                    color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold,
+                    color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Serif, letterSpacing = 4.sp,
                     shadow = Shadow(Color.Black, Offset(2f, 3f), 8f)
                 )
             )
             Text(
-                "Repair Inventory",
-                modifier = Modifier.padding(top = 14.dp),
-                style = TextStyle(color = Color(0xFFCFD8DC), fontSize = 16.sp, letterSpacing = 2.sp)
+                "REPAIR INVENTORY",
+                modifier = Modifier.padding(top = 16.dp),
+                style = TextStyle(color = Color(0xFFCFD8DC), fontSize = 13.sp, letterSpacing = 5.sp, fontWeight = FontWeight.Medium)
             )
         }
     }

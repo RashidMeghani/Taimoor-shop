@@ -82,7 +82,7 @@ fun HomeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Siddiq Gas - Inventory", fontWeight = FontWeight.Bold) },
+                title = { Text("Inventories", fontWeight = FontWeight.Bold) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Navy, titleContentColor = Color.White, actionIconContentColor = Color.White
                 ),
