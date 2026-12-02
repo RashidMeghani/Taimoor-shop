@@ -16,6 +16,7 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
     /** Tells Android the data changed so its Google-account backup picks it up. */
     private fun changed() {
         try { BackupManager.dataChanged(appContext.packageName) } catch (_: Exception) {}
+        AutoBackup.onChanged(appContext, this)
     }
 
     override fun onCreate(db: SQLiteDatabase) {

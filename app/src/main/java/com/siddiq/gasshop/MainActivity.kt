@@ -1,6 +1,13 @@
 package com.siddiq.gasshop
 
+import android.app.Activity
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import androidx.activity.result.IntentSenderRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.siddiq.gasshop.data.AutoBackup
+import com.siddiq.gasshop.data.DriveClient
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -91,6 +98,7 @@ fun App(themeMode: Int, onThemeMode: (Int) -> Unit) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var searchByMobile by remember { mutableStateOf(prefs.getBoolean("search_mobile", false)) }
     var lastBackup by remember { mutableStateOf(prefs.getLong("last_backup", 0L)) }
+    var driveEnabled by remember { mutableStateOf(prefs.getBoolean("drive_enabled", false)) }
 
     val selected: Entry? = entries.firstOrNull { it.id == selectedId }
 
@@ -142,17 +150,48 @@ fun App(themeMode: Int, onThemeMode: (Int) -> Unit) {
         }
     }
 
-    fun googleBackupNow() {
-        try {
-            BackupManager(context).dataChanged()
-            Toast.makeText(
-                context,
-                "Backup requested. Android will upload it to your Google account soon (needs Wi-Fi and Backup turned on).",
-                Toast.LENGTH_LONG
-            ).show()
-        } catch (e: Exception) {
-            Toast.makeText(context, "Could not request backup: ${e.message}", Toast.LENGTH_LONG).show()
+    fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+
+    val driveAuthLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            AutoBackup.enableDrive(context)
+            driveEnabled = true
+            toast("Google Drive connected. Your first backup will upload shortly.")
+        } else {
+            toast("Google Drive was not connected")
         }
+    }
+
+    fun connectDrive() {
+        Identity.getAuthorizationClient(context).authorize(DriveClient.authRequest())
+            .addOnSuccessListener { res ->
+                val pi = res.pendingIntent
+                if (res.hasResolution() && pi != null) {
+                    driveAuthLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build())
+                } else {
+                    AutoBackup.enableDrive(context)
+                    driveEnabled = true
+                    toast("Google Drive connected. Your first backup will upload shortly.")
+                }
+            }
+            .addOnFailureListener { e -> toast("Could not connect Google Drive: ${e.message}") }
+    }
+
+    fun restoreFromDrive() {
+        toast("Restoring from Google Drive...")
+        Thread {
+            val main = Handler(Looper.getMainLooper())
+            try {
+                val token = DriveClient.token(context) ?: throw IllegalStateException("Connect Google Drive first")
+                val text = DriveClient.download(token) ?: throw IllegalStateException("No backup found in your Google Drive")
+                val n = db.importJson(text)
+                main.post { reload(); toast("Restored $n entries from Google Drive") }
+            } catch (e: Exception) {
+                main.post { toast("Restore failed: ${e.message}") }
+            }
+        }.start()
     }
 
     BackHandler(enabled = screen != SCREEN_HOME && screen != SCREEN_SPLASH) {
@@ -246,7 +285,13 @@ fun App(themeMode: Int, onThemeMode: (Int) -> Unit) {
             entryCount = entries.size,
             lastBackup = lastBackup,
             onShare = { shareBackup() },
-            onGoogleBackup = { googleBackupNow() },
+            autoLocalLast = prefs.getLong("auto_local_last", 0L),
+            driveEnabled = driveEnabled,
+            driveLast = prefs.getLong("drive_last", 0L),
+            driveError = prefs.getString("drive_error", null),
+            onConnectDrive = { connectDrive() },
+            onDisconnectDrive = { AutoBackup.disableDrive(context); driveEnabled = false },
+            onRestoreDrive = { restoreFromDrive() },
             onExport = { exportLauncher.launch("siddiq-gas-backup-${formatFileDate(System.currentTimeMillis())}.json") },
             onImportConfirmed = { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*")) },
             onBack = { screen = SCREEN_HOME },
