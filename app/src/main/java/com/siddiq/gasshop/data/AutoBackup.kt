@@ -8,18 +8,16 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import androidx.work.Constraints
-import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
 
 /**
  * Automatic backups, run after every data change:
  *  1. a file in the phone's Downloads/SiddiqGasBackup folder (Android 10+),
- *  2. an upload to Google Drive when the user connected it.
+ *  2. an upload to the user's Google Sheet when a Sheet link is set.
  */
 object AutoBackup {
     private const val PREFS = "settings"
@@ -45,7 +43,7 @@ object AutoBackup {
                 .putLong("auto_local_last", System.currentTimeMillis()).apply()
         } catch (_: Exception) {
         }
-        scheduleDriveUpload(ctx)
+        scheduleSheetUpload(ctx)
     }
 
     /** Writes (or overwrites) the backup file in Downloads/SiddiqGasBackup. Needs Android 10+. */
@@ -71,30 +69,23 @@ object AutoBackup {
         return true
     }
 
-    private fun driveEnabled(ctx: Context) =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("drive_enabled", false)
+    private fun sheetUrl(ctx: Context) =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("sheet_url", "") ?: ""
 
-    /** Uploads to Drive about 5 seconds from now (when online). A newer change replaces a waiting upload. */
-    fun scheduleDriveUpload(ctx: Context) {
-        if (!driveEnabled(ctx)) return
-        val req = OneTimeWorkRequestBuilder<DriveBackupWorker>()
+    /** Uploads to the Google Sheet about 5 seconds from now (when online). A newer change replaces a waiting upload. */
+    fun scheduleSheetUpload(ctx: Context) {
+        if (sheetUrl(ctx).isBlank()) return
+        val req = OneTimeWorkRequestBuilder<SheetBackupWorker>()
             .setConstraints(netConstraint)
             .setInitialDelay(5, TimeUnit.SECONDS)
             .build()
-        WorkManager.getInstance(ctx).enqueueUniqueWork("drive_backup_now", ExistingWorkPolicy.REPLACE, req)
+        WorkManager.getInstance(ctx).enqueueUniqueWork("sheet_backup", ExistingWorkPolicy.REPLACE, req)
     }
 
-    fun enableDrive(ctx: Context) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("drive_enabled", true).apply()
-        val daily = PeriodicWorkRequestBuilder<DriveBackupWorker>(1, TimeUnit.DAYS)
-            .setConstraints(netConstraint).build()
-        WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("drive_backup_daily", ExistingPeriodicWorkPolicy.KEEP, daily)
-        scheduleDriveUpload(ctx)
-    }
-
-    fun disableDrive(ctx: Context) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("drive_enabled", false).apply()
-        WorkManager.getInstance(ctx).cancelUniqueWork("drive_backup_now")
-        WorkManager.getInstance(ctx).cancelUniqueWork("drive_backup_daily")
+    /** Saves (or clears, when blank) the Google Sheet link. */
+    fun setSheetUrl(ctx: Context, url: String) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("sheet_url", url).remove("sheet_error").apply()
+        if (url.isBlank()) WorkManager.getInstance(ctx).cancelUniqueWork("sheet_backup") else scheduleSheetUpload(ctx)
     }
 }

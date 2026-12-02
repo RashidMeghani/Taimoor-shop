@@ -1,6 +1,12 @@
 package com.siddiq.gasshop.ui
 
 import android.os.Build
+import android.widget.Toast
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import com.siddiq.gasshop.data.SheetSync
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,19 +55,24 @@ fun SettingsScreen(
     entryCount: Int,
     lastBackup: Long,
     autoLocalLast: Long,
-    driveEnabled: Boolean,
-    driveLast: Long,
-    driveError: String?,
-    onConnectDrive: () -> Unit,
-    onDisconnectDrive: () -> Unit,
-    onRestoreDrive: () -> Unit,
+    sheetUrl: String,
+    sheetLast: Long,
+    sheetError: String?,
+    onSaveSheetUrl: (String) -> Unit,
+    onSyncSheet: () -> Unit,
+    onRestoreSheet: () -> Unit,
+    onDisconnectSheet: () -> Unit,
     onExport: () -> Unit,
     onShare: () -> Unit,
     onImportConfirmed: () -> Unit,
     onBack: () -> Unit,
 ) {
     var confirmImport by remember { mutableStateOf(false) }
-    var confirmDrive by remember { mutableStateOf(false) }
+    var confirmSheet by remember { mutableStateOf(false) }
+    var showSetup by remember { mutableStateOf(false) }
+    var urlText by remember { mutableStateOf("") }
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
     Scaffold(
@@ -107,33 +118,35 @@ fun SettingsScreen(
                 Text("Needs Android 10 or newer. Use \"Send backup\" below instead.", color = muted, fontSize = 13.sp)
             }
 
-            Text("Automatic backup to Google Drive", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
-            if (driveEnabled) {
+            Text("Automatic backup to Google Sheet", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+            if (sheetUrl.isNotBlank()) {
                 Text(
-                    "Connected. A backup is uploaded to your Google Drive after changes and once a day (needs internet). " +
-                        "Last upload: " + (if (driveLast > 0) formatDateTime(driveLast) else "not yet"),
+                    "Connected. Your entries are copied to your Google Sheet after every change (needs internet), " +
+                        "and you can read them there. Last upload: " + (if (sheetLast > 0) formatDateTime(sheetLast) else "not yet"),
                     color = muted, fontSize = 13.sp
                 )
-                if (!driveError.isNullOrBlank()) Text("Problem: $driveError", color = Color(0xFFD32F2F), fontSize = 13.sp)
+                if (!sheetError.isNullOrBlank()) Text("Problem: $sheetError", color = Color(0xFFD32F2F), fontSize = 13.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
-                        onClick = { confirmDrive = true },
+                        onClick = onSyncSheet,
                         colors = ButtonDefaults.buttonColors(containerColor = Orange),
                         modifier = Modifier.weight(1f)
-                    ) { Text("Restore from Drive") }
-                    OutlinedButton(onClick = onDisconnectDrive, modifier = Modifier.weight(1f)) { Text("Disconnect") }
+                    ) { Text("Sync now") }
+                    OutlinedButton(onClick = { confirmSheet = true }, modifier = Modifier.weight(1f)) { Text("Restore") }
                 }
+                OutlinedButton(onClick = onDisconnectSheet, modifier = Modifier.fillMaxWidth()) { Text("Disconnect Google Sheet") }
             } else {
                 Text(
-                    "Connect once with your Google account. After that, backups upload automatically. " +
-                        "On a new phone: connect, then tap Restore from Drive.",
+                    "Every entry is copied to a Google Sheet of yours, and you can read your records there too. " +
+                        "One-time setup, about 3 minutes, no API key needed. " +
+                        "On a new phone: connect the same Sheet, then tap Restore.",
                     color = muted, fontSize = 13.sp
                 )
                 Button(
-                    onClick = onConnectDrive,
+                    onClick = { showSetup = true },
                     colors = ButtonDefaults.buttonColors(containerColor = Orange),
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Connect Google Drive") }
+                ) { Text("Set up Google Sheet") }
             }
 
             Text("Manual backup", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
@@ -158,13 +171,47 @@ fun SettingsScreen(
             dismissButton = { TextButton(onClick = { confirmImport = false }) { Text("Cancel") } }
         )
     }
-    if (confirmDrive) {
+    if (confirmSheet) {
         AlertDialog(
-            onDismissRequest = { confirmDrive = false },
-            title = { Text("Restore from Google Drive?") },
-            text = { Text("All entries currently on this phone will be replaced by the backup in your Google Drive.") },
-            confirmButton = { TextButton(onClick = { confirmDrive = false; onRestoreDrive() }) { Text("Restore") } },
-            dismissButton = { TextButton(onClick = { confirmDrive = false }) { Text("Cancel") } }
+            onDismissRequest = { confirmSheet = false },
+            title = { Text("Restore from Google Sheet?") },
+            text = { Text("All entries currently on this phone will be replaced by the backup saved in your Google Sheet.") },
+            confirmButton = { TextButton(onClick = { confirmSheet = false; onRestoreSheet() }) { Text("Restore") } },
+            dismissButton = { TextButton(onClick = { confirmSheet = false }) { Text("Cancel") } }
+        )
+    }
+    if (showSetup) {
+        AlertDialog(
+            onDismissRequest = { showSetup = false },
+            title = { Text("Set up Google Sheet") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "1. In your browser open sheets.new to make a new Google Sheet.\n" +
+                            "2. In the Sheet tap Extensions > Apps Script.\n" +
+                            "3. Delete the code there, paste the script (tap Copy script below) and Save.\n" +
+                            "4. Tap Deploy > New deployment > Web app. Execute as: Me. Who has access: Anyone. " +
+                            "Deploy, then Allow (if Google says unverified: Advanced > Go to project).\n" +
+                            "5. Copy the Web app URL and paste it below.",
+                        fontSize = 13.sp
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            clipboard.setText(AnnotatedString(SheetSync.SCRIPT))
+                            Toast.makeText(context, "Script copied", Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Copy script") }
+                    OutlinedTextField(
+                        value = urlText, onValueChange = { urlText = it },
+                        label = { Text("Web app URL") }, modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSetup = false; onSaveSheetUrl(urlText) }) { Text("Connect") }
+            },
+            dismissButton = { TextButton(onClick = { showSetup = false }) { Text("Cancel") } }
         )
     }
 }

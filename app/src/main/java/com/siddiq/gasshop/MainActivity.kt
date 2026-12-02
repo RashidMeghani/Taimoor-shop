@@ -1,13 +1,10 @@
 package com.siddiq.gasshop
 
-import android.app.Activity
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import androidx.activity.result.IntentSenderRequest
-import com.google.android.gms.auth.api.identity.Identity
 import com.siddiq.gasshop.data.AutoBackup
-import com.siddiq.gasshop.data.DriveClient
+import com.siddiq.gasshop.data.SheetSync
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -98,7 +95,7 @@ fun App(themeMode: Int, onThemeMode: (Int) -> Unit) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var searchByMobile by remember { mutableStateOf(prefs.getBoolean("search_mobile", false)) }
     var lastBackup by remember { mutableStateOf(prefs.getLong("last_backup", 0L)) }
-    var driveEnabled by remember { mutableStateOf(prefs.getBoolean("drive_enabled", false)) }
+    var sheetUrl by remember { mutableStateOf(prefs.getString("sheet_url", "") ?: "") }
 
     val selected: Entry? = entries.firstOrNull { it.id == selectedId }
 
@@ -152,42 +149,50 @@ fun App(themeMode: Int, onThemeMode: (Int) -> Unit) {
 
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
 
-    val driveAuthLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartIntentSenderForResult()
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            AutoBackup.enableDrive(context)
-            driveEnabled = true
-            toast("Google Drive connected. Your first backup will upload shortly.")
-        } else {
-            toast("Google Drive was not connected")
+    fun saveSheetUrl(raw: String) {
+        val url = raw.trim()
+        if (!url.startsWith("https://script.google.com/")) {
+            toast("That is not a Google Apps Script web app link")
+            return
         }
-    }
-
-    fun connectDrive() {
-        Identity.getAuthorizationClient(context).authorize(DriveClient.authRequest())
-            .addOnSuccessListener { res ->
-                val pi = res.pendingIntent
-                if (res.hasResolution() && pi != null) {
-                    driveAuthLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build())
-                } else {
-                    AutoBackup.enableDrive(context)
-                    driveEnabled = true
-                    toast("Google Drive connected. Your first backup will upload shortly.")
-                }
-            }
-            .addOnFailureListener { e -> toast("Could not connect Google Drive: ${e.message}") }
-    }
-
-    fun restoreFromDrive() {
-        toast("Restoring from Google Drive...")
+        toast("Checking the link...")
         Thread {
             val main = Handler(Looper.getMainLooper())
             try {
-                val token = DriveClient.token(context) ?: throw IllegalStateException("Connect Google Drive first")
-                val text = DriveClient.download(token) ?: throw IllegalStateException("No backup found in your Google Drive")
+                SheetSync.check(url)
+                main.post {
+                    AutoBackup.setSheetUrl(context, url)
+                    sheetUrl = url
+                    toast("Connected to your Google Sheet. It updates after every change.")
+                }
+            } catch (e: Exception) {
+                main.post { toast("Could not connect: ${e.message}") }
+            }
+        }.start()
+    }
+
+    fun syncSheetNow() {
+        toast("Uploading to Google Sheet...")
+        Thread {
+            val main = Handler(Looper.getMainLooper())
+            try {
+                val done = SheetSync.upload(context, sheetUrl, db)
+                main.post { toast(if (done) "Google Sheet updated" else "No entries to upload yet") }
+            } catch (e: Exception) {
+                main.post { toast("Upload failed: ${e.message}") }
+            }
+        }.start()
+    }
+
+    fun restoreFromSheet() {
+        toast("Restoring from Google Sheet...")
+        Thread {
+            val main = Handler(Looper.getMainLooper())
+            try {
+                val text = SheetSync.download(sheetUrl)
+                if (text.isBlank()) throw IllegalStateException("No backup found in the Sheet yet")
                 val n = db.importJson(text)
-                main.post { reload(); toast("Restored $n entries from Google Drive") }
+                main.post { reload(); toast("Restored $n entries from Google Sheet") }
             } catch (e: Exception) {
                 main.post { toast("Restore failed: ${e.message}") }
             }
@@ -286,12 +291,13 @@ fun App(themeMode: Int, onThemeMode: (Int) -> Unit) {
             lastBackup = lastBackup,
             onShare = { shareBackup() },
             autoLocalLast = prefs.getLong("auto_local_last", 0L),
-            driveEnabled = driveEnabled,
-            driveLast = prefs.getLong("drive_last", 0L),
-            driveError = prefs.getString("drive_error", null),
-            onConnectDrive = { connectDrive() },
-            onDisconnectDrive = { AutoBackup.disableDrive(context); driveEnabled = false },
-            onRestoreDrive = { restoreFromDrive() },
+            sheetUrl = sheetUrl,
+            sheetLast = prefs.getLong("sheet_last", 0L),
+            sheetError = prefs.getString("sheet_error", null),
+            onSaveSheetUrl = { saveSheetUrl(it) },
+            onSyncSheet = { syncSheetNow() },
+            onRestoreSheet = { restoreFromSheet() },
+            onDisconnectSheet = { AutoBackup.setSheetUrl(context, ""); sheetUrl = "" },
             onExport = { exportLauncher.launch("siddiq-gas-backup-${formatFileDate(System.currentTimeMillis())}.json") },
             onImportConfirmed = { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*")) },
             onBack = { screen = SCREEN_HOME },
