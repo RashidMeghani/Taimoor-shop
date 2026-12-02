@@ -175,6 +175,14 @@ fun EntryCard(e: Entry, onClick: () -> Unit) {
                         modifier = Modifier.padding(top = 2.dp)
                     )
                 }
+                if (e.estimate > 0 || e.paid > 0) {
+                    Text(
+                        "Est. ${formatMoney(e.estimate)}  |  Paid ${formatMoney(e.paid)}  |  Due ${formatMoney(e.due)}",
+                        fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                        color = if (e.due > 0) Color(0xFFD32F2F) else (if (LocalDark.current) Color(0xFF81C784) else Color(0xFF2E7D32)),
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
                 Text(
                     "In: ${formatDateTime(e.inAt)}  |  Out: ${e.outQty} of ${e.totalQty}",
                     fontSize = 12.sp, color = Color(0xFF607D8B), modifier = Modifier.padding(top = 4.dp)

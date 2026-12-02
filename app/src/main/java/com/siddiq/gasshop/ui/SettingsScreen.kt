@@ -48,6 +48,8 @@ fun SettingsScreen(
     entryCount: Int,
     lastBackup: Long,
     onExport: () -> Unit,
+    onShare: () -> Unit,
+    onGoogleBackup: () -> Unit,
     onImportConfirmed: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -87,24 +89,26 @@ fun SettingsScreen(
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Backup & restore", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Text(
-                    "Your data is stored only on this phone. Save a backup file regularly and keep a copy " +
-                        "somewhere safe (Google Drive, WhatsApp to yourself, USB). On a new phone, install " +
-                        "the app and tap Restore.",
+                    "Google account backup is on: Android saves this app's data to your Google account " +
+                        "automatically (needs phone Settings > Google > Backup turned on). " +
+                        "For a sure copy, also send a backup file to Google Drive.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp
                 )
                 Text(
-                    "Entries on this phone: $entryCount   |   Last backup: " +
+                    "Entries on this phone: $entryCount   |   Last file backup: " +
                         (if (lastBackup > 0) formatDateTime(lastBackup) else "never"),
                     fontWeight = FontWeight.Medium, fontSize = 13.sp
                 )
+                Button(
+                    onClick = onShare,
+                    colors = ButtonDefaults.buttonColors(containerColor = Orange),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Send backup to Google Drive") }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(
-                        onClick = onExport,
-                        colors = ButtonDefaults.buttonColors(containerColor = Orange),
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Save backup") }
+                    OutlinedButton(onClick = onExport, modifier = Modifier.weight(1f)) { Text("Save file") }
                     OutlinedButton(onClick = { confirmImport = true }, modifier = Modifier.weight(1f)) { Text("Restore") }
                 }
+                TextButton(onClick = onGoogleBackup, modifier = Modifier.fillMaxWidth()) { Text("Back up to Google account now") }
             }
         }
     }

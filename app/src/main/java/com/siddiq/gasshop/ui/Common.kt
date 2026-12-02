@@ -46,3 +46,5 @@ fun formatDateTime(millis: Long): String =
 
 fun formatFileDate(millis: Long): String =
     SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(millis))
+
+fun formatMoney(v: Long): String = "Rs " + java.text.NumberFormat.getIntegerInstance().format(v)

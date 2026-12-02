@@ -19,6 +19,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -57,11 +62,13 @@ import java.util.Calendar
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OutScreen(entry: Entry, onConfirm: (qtys: List<Int>, outAt: Long) -> Unit, onBack: () -> Unit) {
+fun OutScreen(entry: Entry, onConfirm: (qtys: List<Int>, outAt: Long, paid: Long) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     // Default: everything still in the shop goes out.
     val qtys = remember { mutableStateListOf<Int>().apply { addAll(entry.items.map { it.remaining }) } }
     var outAt by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
+    var paid by rememberSaveable { mutableStateOf("") }
+    val paidNow = paid.toLongOrNull() ?: 0L
     val partial = entry.items.indices.any { qtys[it] < entry.items[it].remaining }
 
     fun pickDateTime() {
@@ -121,6 +128,25 @@ fun OutScreen(entry: Entry, onConfirm: (qtys: List<Int>, outAt: Long) -> Unit, o
                 Text("Items not sent out stay in the shop (entry will show as partial out).", color = PartialBar, fontSize = 13.sp)
             }
 
+            Text("Bill", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+            Text(
+                "Estimated: ${formatMoney(entry.estimate)}   |   Paid so far: ${formatMoney(entry.paid)}   |   Due: ${formatMoney(entry.due)}",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp
+            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = paid,
+                    onValueChange = { paid = it.filter { c -> c.isDigit() }.take(9) },
+                    label = { Text("Paid bill now (Rs)") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { if (entry.due > 0) paid = entry.due.toString() }) { Text("Full due") }
+            }
+            if (entry.estimate > 0 || paidNow > 0) {
+                Text("Balance after this: ${formatMoney(entry.due - paidNow)}", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            }
+
             Text("Date & time out", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
             OutlinedButton(onClick = { pickDateTime() }, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.DateRange, null)
@@ -132,7 +158,7 @@ fun OutScreen(entry: Entry, onConfirm: (qtys: List<Int>, outAt: Long) -> Unit, o
                     if (qtys.all { it == 0 }) {
                         Toast.makeText(context, "Choose at least one item to send out", Toast.LENGTH_SHORT).show()
                     } else {
-                        onConfirm(qtys.toList(), outAt)
+                        onConfirm(qtys.toList(), outAt, paidNow)
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = OutBar),

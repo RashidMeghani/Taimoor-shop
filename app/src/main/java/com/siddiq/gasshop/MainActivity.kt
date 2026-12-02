@@ -25,6 +25,11 @@ import androidx.compose.ui.platform.LocalContext
 import com.siddiq.gasshop.data.Db
 import com.siddiq.gasshop.data.Entry
 import com.siddiq.gasshop.data.OutRecord
+import com.siddiq.gasshop.data.Payment
+import android.app.backup.BackupManager
+import android.content.Intent
+import androidx.core.content.FileProvider
+import java.io.File
 import com.siddiq.gasshop.ui.DetailScreen
 import com.siddiq.gasshop.ui.FormScreen
 import com.siddiq.gasshop.ui.HomeScreen
@@ -119,6 +124,37 @@ fun App(themeMode: Int, onThemeMode: (Int) -> Unit) {
         }
     }
 
+    fun shareBackup() {
+        try {
+            val dir = File(context.cacheDir, "backups").apply { mkdirs() }
+            dir.listFiles()?.forEach { it.delete() }
+            val file = File(dir, "siddiq-gas-backup-${formatFileDate(System.currentTimeMillis())}.json")
+            file.writeText(db.exportJson())
+            val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "application/json"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(Intent.createChooser(send, "Send backup to Google Drive"))
+        } catch (e: Exception) {
+            Toast.makeText(context, "Could not share backup: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun googleBackupNow() {
+        try {
+            BackupManager(context).dataChanged()
+            Toast.makeText(
+                context,
+                "Backup requested. Android will upload it to your Google account soon (needs Wi-Fi and Backup turned on).",
+                Toast.LENGTH_LONG
+            ).show()
+        } catch (e: Exception) {
+            Toast.makeText(context, "Could not request backup: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
     BackHandler(enabled = screen != SCREEN_HOME && screen != SCREEN_SPLASH) {
         screen = when (screen) {
             SCREEN_FORM -> if (editing && selected != null) SCREEN_DETAIL else SCREEN_HOME
@@ -167,6 +203,10 @@ fun App(themeMode: Int, onThemeMode: (Int) -> Unit) {
                         reload()
                     },
                     onDelete = { db.delete(selected.id); reload(); screen = SCREEN_HOME },
+                    onAddPayment = { amount ->
+                        db.update(selected.copy(payments = selected.payments + Payment(amount, System.currentTimeMillis())))
+                        reload()
+                    },
                 )
             }
         }
@@ -177,9 +217,10 @@ fun App(themeMode: Int, onThemeMode: (Int) -> Unit) {
             } else {
                 OutScreen(
                     entry = selected,
-                    onConfirm = { qtys, outAt ->
+                    onConfirm = { qtys, outAt, paid ->
                         db.update(
                             selected.copy(
+                                payments = if (paid > 0) selected.payments + Payment(paid, outAt) else selected.payments,
                                 items = selected.items.mapIndexed { i, it ->
                                     val q = qtys.getOrElse(i) { 0 }
                                     if (q > 0) it.copy(outs = it.outs + OutRecord(q.coerceAtMost(it.remaining), outAt)) else it
@@ -204,6 +245,8 @@ fun App(themeMode: Int, onThemeMode: (Int) -> Unit) {
             },
             entryCount = entries.size,
             lastBackup = lastBackup,
+            onShare = { shareBackup() },
+            onGoogleBackup = { googleBackupNow() },
             onExport = { exportLauncher.launch("siddiq-gas-backup-${formatFileDate(System.currentTimeMillis())}.json") },
             onImportConfirmed = { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*")) },
             onBack = { screen = SCREEN_HOME },

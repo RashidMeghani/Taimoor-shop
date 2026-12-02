@@ -15,6 +15,20 @@ enum class ItemType(val label: String) {
 val REGULATOR_GASES = listOf("Oxygen", "CO2", "Nitrogen", "Acetylene", "LPG")
 val MACHINE_KINDS = listOf("Straight", "Profile")
 
+/** A payment received from the customer (amount in rupees). */
+data class Payment(val amount: Long, val at: Long)
+
+fun encodePayments(list: List<Payment>): String = list.joinToString(";") { "${it.amount}:${it.at}" }
+
+fun decodePayments(text: String?): List<Payment> =
+    if (text.isNullOrEmpty()) emptyList()
+    else text.split(";").mapNotNull { p ->
+        val parts = p.split(":")
+        val a = parts.getOrNull(0)?.toLongOrNull()
+        val t = parts.getOrNull(1)?.toLongOrNull()
+        if (a != null && t != null) Payment(a, t) else null
+    }
+
 /** A batch of an item going out. */
 data class OutRecord(val qty: Int, val at: Long)
 
@@ -70,7 +84,13 @@ data class Entry(
     /** Time the items came in (epoch millis). */
     val inAt: Long,
     val items: List<Item>,
+    /** Estimated bill given when the items came in (rupees). */
+    val estimate: Long = 0,
+    /** Payments received (paid bill), each with its date and time. */
+    val payments: List<Payment> = emptyList(),
 ) {
+    val paid: Long get() = payments.sumOf { it.amount }
+    val due: Long get() = estimate - paid
     val totalQty: Int get() = items.sumOf { it.qty }
     val outQty: Int get() = items.sumOf { it.outQty }
 

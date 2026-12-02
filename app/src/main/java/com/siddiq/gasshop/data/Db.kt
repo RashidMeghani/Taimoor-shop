@@ -1,5 +1,6 @@
 package com.siddiq.gasshop.data
 
+import android.app.backup.BackupManager
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
@@ -8,7 +9,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Local SQLite storage. Works fully offline. */
-class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddiq.db", null, 3) {
+class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddiq.db", null, 4) {
+
+    private val appContext = context.applicationContext
+
+    /** Tells Android the data changed so its Google-account backup picks it up. */
+    private fun changed() {
+        try { BackupManager.dataChanged(appContext.packageName) } catch (_: Exception) {}
+    }
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -16,7 +24,9 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
                 "id INTEGER PRIMARY KEY AUTOINCREMENT," +
                 "name TEXT NOT NULL," +
                 "mobile TEXT NOT NULL," +
-                "in_at INTEGER NOT NULL)"
+                "in_at INTEGER NOT NULL," +
+                "estimate INTEGER NOT NULL DEFAULT 0," +
+                "payments TEXT NOT NULL DEFAULT '')"
         )
         db.execSQL(
             "CREATE TABLE items (" +
@@ -42,6 +52,10 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
             db.execSQL("ALTER TABLE items ADD COLUMN outs TEXT NOT NULL DEFAULT ''")
             db.execSQL("UPDATE items SET outs = out_qty || ':' || out_at WHERE out_qty > 0 AND out_at IS NOT NULL")
         }
+        if (oldVersion < 4) {
+            db.execSQL("ALTER TABLE entries ADD COLUMN estimate INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE entries ADD COLUMN payments TEXT NOT NULL DEFAULT ''")
+        }
     }
 
     /** Newest first. */
@@ -64,10 +78,15 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
             }
         }
         val list = ArrayList<Entry>()
-        db.rawQuery("SELECT id,name,mobile,in_at FROM entries ORDER BY in_at DESC, id DESC", null).use { c ->
+        db.rawQuery("SELECT id,name,mobile,in_at,estimate,payments FROM entries ORDER BY in_at DESC, id DESC", null).use { c ->
             while (c.moveToNext()) {
                 val id = c.getLong(0)
-                list.add(Entry(id, c.getString(1), c.getString(2), c.getLong(3), itemsByEntry[id] ?: emptyList()))
+                list.add(
+                    Entry(
+                        id, c.getString(1), c.getString(2), c.getLong(3), itemsByEntry[id] ?: emptyList(),
+                        c.getLong(4), decodePayments(c.getString(5))
+                    )
+                )
             }
         }
         return list
@@ -77,7 +96,7 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
         val id = db.insert(
             "entries", null,
             ContentValues().apply {
-                put("name", e.name); put("mobile", e.mobile); put("in_at", e.inAt)
+                put("name", e.name); put("mobile", e.mobile); put("in_at", e.inAt); put("estimate", e.estimate); put("payments", encodePayments(e.payments))
             }
         )
         for (it in e.items) {
@@ -106,6 +125,7 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
+            changed()
         }
     }
 
@@ -116,7 +136,7 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
         try {
             db.update(
                 "entries",
-                ContentValues().apply { put("name", e.name); put("mobile", e.mobile); put("in_at", e.inAt) },
+                ContentValues().apply { put("name", e.name); put("mobile", e.mobile); put("in_at", e.inAt); put("estimate", e.estimate); put("payments", encodePayments(e.payments)) },
                 "id=?", arrayOf(e.id.toString())
             )
             db.delete("items", "entry_id=?", arrayOf(e.id.toString()))
@@ -139,6 +159,7 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
+            changed()
         }
     }
 
@@ -151,6 +172,7 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
+            changed()
         }
     }
 
@@ -191,12 +213,14 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
                     .put("name", e.name)
                     .put("mobile", e.mobile)
                     .put("inAt", e.inAt)
+                    .put("estimate", e.estimate)
+                    .put("payments", JSONArray().apply { e.payments.forEach { p -> put(JSONObject().put("amount", p.amount).put("at", p.at)) } })
                     .put("items", items)
             )
         }
         return JSONObject()
             .put("app", "siddiq-gas-shop")
-            .put("version", 4)
+            .put("version", 5)
             .put("exportedAt", System.currentTimeMillis())
             .put("entries", arr)
             .toString(2)
@@ -224,7 +248,13 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
                     )
                 )
             }
-            parsed.add(Entry(0, o.getString("name"), o.getString("mobile"), o.getLong("inAt"), items))
+            val pays = ArrayList<Payment>()
+            val pj = o.optJSONArray("payments")
+            if (pj != null) for (k in 0 until pj.length()) {
+                val p = pj.getJSONObject(k)
+                pays.add(Payment(p.getLong("amount"), p.getLong("at")))
+            }
+            parsed.add(Entry(0, o.getString("name"), o.getString("mobile"), o.getLong("inAt"), items, o.optLong("estimate", 0L), pays))
         }
         val db = writableDatabase
         db.beginTransaction()
@@ -236,6 +266,7 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
+            changed()
         }
         return parsed.size
     }

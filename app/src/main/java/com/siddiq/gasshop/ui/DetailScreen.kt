@@ -18,6 +18,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,8 +50,11 @@ fun DetailScreen(
     onInventoryOut: () -> Unit,
     onUndoOut: (Int) -> Unit,
     onDelete: () -> Unit,
+    onAddPayment: (Long) -> Unit,
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
+    var payDialog by remember { mutableStateOf(false) }
+    var payText by remember { mutableStateOf("") }
     val bar = statusBar(entry.status)
     val pending = entry.totalQty - entry.outQty
 
@@ -98,6 +104,19 @@ fun DetailScreen(
                 }
             }
 
+            Text("Bill", fontSize = 12.sp, color = Color.Gray, modifier = Modifier.padding(top = 4.dp))
+            Field("Estimated bill", formatMoney(entry.estimate))
+            entry.payments.forEach { p ->
+                Text("Paid ${formatMoney(p.amount)} - ${formatDateTime(p.at)}", fontSize = 15.sp)
+            }
+            Text("Total paid: ${formatMoney(entry.paid)}", fontSize = 17.sp)
+            Text(
+                if (entry.due >= 0) "Balance due: ${formatMoney(entry.due)}" else "Paid extra: ${formatMoney(-entry.due)}",
+                fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                color = if (entry.due > 0) Color(0xFFD32F2F) else OutBar
+            )
+            OutlinedButton(onClick = { payDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("Add payment") }
+
             if (pending > 0) {
                 Button(
                     onClick = onInventoryOut,
@@ -114,6 +133,29 @@ fun DetailScreen(
                 ) { Text("Delete") }
             }
         }
+    }
+
+    if (payDialog) {
+        AlertDialog(
+            onDismissRequest = { payDialog = false },
+            title = { Text("Add payment") },
+            text = {
+                OutlinedTextField(
+                    value = payText,
+                    onValueChange = { payText = it.filter { c -> c.isDigit() }.take(9) },
+                    label = { Text("Amount paid (Rs)") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val v = payText.toLongOrNull() ?: 0L
+                    if (v > 0) onAddPayment(v)
+                    payDialog = false; payText = ""
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { payDialog = false; payText = "" }) { Text("Cancel") } }
+        )
     }
 
     if (confirmDelete) {

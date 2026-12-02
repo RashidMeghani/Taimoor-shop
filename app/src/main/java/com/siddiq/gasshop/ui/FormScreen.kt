@@ -62,6 +62,7 @@ fun FormScreen(initial: Entry?, onSave: (Entry) -> Unit, onBack: () -> Unit) {
     var sub by rememberSaveable { mutableStateOf("") }
     var other by rememberSaveable { mutableStateOf("") }
     var qty by rememberSaveable { mutableStateOf("1") }
+    var estimate by rememberSaveable { mutableStateOf(initial?.estimate?.takeIf { it > 0 }?.toString() ?: "") }
     var inAt by rememberSaveable { mutableLongStateOf(initial?.inAt ?: System.currentTimeMillis()) }
     val itemType = ItemType.from(type)
     val items = remember { mutableStateListOf<Item>().apply { initial?.let { addAll(it.items) } } }
@@ -121,7 +122,7 @@ fun FormScreen(initial: Entry?, onSave: (Entry) -> Unit, onBack: () -> Unit) {
             if (item == null) { Toast.makeText(context, err, Toast.LENGTH_SHORT).show(); return }
             finalItems.add(item)
         }
-        onSave(Entry(id = initial?.id ?: 0, name = name.trim(), mobile = mobile.trim(), inAt = inAt, items = finalItems))
+        onSave(Entry(id = initial?.id ?: 0, name = name.trim(), mobile = mobile.trim(), inAt = inAt, items = finalItems, estimate = estimate.toLongOrNull() ?: 0L, payments = initial?.payments ?: emptyList()))
     }
 
     Scaffold(
@@ -214,6 +215,14 @@ fun FormScreen(initial: Entry?, onSave: (Entry) -> Unit, onBack: () -> Unit) {
                 Icon(Icons.Default.DateRange, null)
                 Text("  " + formatDateTime(inAt))
             }
+
+            OutlinedTextField(
+                value = estimate,
+                onValueChange = { estimate = it.filter { c -> c.isDigit() }.take(9) },
+                label = { Text("Estimated bill (Rs)") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+            )
 
             Button(
                 onClick = { save() },
