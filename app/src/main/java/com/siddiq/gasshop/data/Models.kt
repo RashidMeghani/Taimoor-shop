@@ -88,8 +88,10 @@ data class Entry(
     val estimate: Long = 0,
     /** Payments received (paid bill), each with its date and time. */
     val payments: List<Payment> = emptyList(),
+    /** Advance paid when the items came in (rupees). */
+    val advance: Long = 0,
 ) {
-    val paid: Long get() = payments.sumOf { it.amount }
+    val paid: Long get() = advance + payments.sumOf { it.amount }
     val due: Long get() = estimate - paid
     val totalQty: Int get() = items.sumOf { it.qty }
     val outQty: Int get() = items.sumOf { it.outQty }

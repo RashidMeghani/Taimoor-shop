@@ -9,7 +9,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Local SQLite storage. Works fully offline. */
-class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddiq.db", null, 4) {
+class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddiq.db", null, 5) {
 
     private val appContext = context.applicationContext
 
@@ -26,7 +26,8 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
                 "mobile TEXT NOT NULL," +
                 "in_at INTEGER NOT NULL," +
                 "estimate INTEGER NOT NULL DEFAULT 0," +
-                "payments TEXT NOT NULL DEFAULT '')"
+                "payments TEXT NOT NULL DEFAULT ''," +
+                "advance INTEGER NOT NULL DEFAULT 0)"
         )
         db.execSQL(
             "CREATE TABLE items (" +
@@ -56,6 +57,9 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
             db.execSQL("ALTER TABLE entries ADD COLUMN estimate INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE entries ADD COLUMN payments TEXT NOT NULL DEFAULT ''")
         }
+        if (oldVersion < 5) {
+            db.execSQL("ALTER TABLE entries ADD COLUMN advance INTEGER NOT NULL DEFAULT 0")
+        }
     }
 
     /** Newest first. */
@@ -78,13 +82,13 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
             }
         }
         val list = ArrayList<Entry>()
-        db.rawQuery("SELECT id,name,mobile,in_at,estimate,payments FROM entries ORDER BY in_at DESC, id DESC", null).use { c ->
+        db.rawQuery("SELECT id,name,mobile,in_at,estimate,payments,advance FROM entries ORDER BY in_at DESC, id DESC", null).use { c ->
             while (c.moveToNext()) {
                 val id = c.getLong(0)
                 list.add(
                     Entry(
                         id, c.getString(1), c.getString(2), c.getLong(3), itemsByEntry[id] ?: emptyList(),
-                        c.getLong(4), decodePayments(c.getString(5))
+                        c.getLong(4), decodePayments(c.getString(5)), c.getLong(6)
                     )
                 )
             }
@@ -96,7 +100,7 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
         val id = db.insert(
             "entries", null,
             ContentValues().apply {
-                put("name", e.name); put("mobile", e.mobile); put("in_at", e.inAt); put("estimate", e.estimate); put("payments", encodePayments(e.payments))
+                put("name", e.name); put("mobile", e.mobile); put("in_at", e.inAt); put("estimate", e.estimate); put("payments", encodePayments(e.payments)); put("advance", e.advance)
             }
         )
         for (it in e.items) {
@@ -136,7 +140,7 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
         try {
             db.update(
                 "entries",
-                ContentValues().apply { put("name", e.name); put("mobile", e.mobile); put("in_at", e.inAt); put("estimate", e.estimate); put("payments", encodePayments(e.payments)) },
+                ContentValues().apply { put("name", e.name); put("mobile", e.mobile); put("in_at", e.inAt); put("estimate", e.estimate); put("payments", encodePayments(e.payments)); put("advance", e.advance) },
                 "id=?", arrayOf(e.id.toString())
             )
             db.delete("items", "entry_id=?", arrayOf(e.id.toString()))
@@ -214,13 +218,14 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
                     .put("mobile", e.mobile)
                     .put("inAt", e.inAt)
                     .put("estimate", e.estimate)
+                    .put("advance", e.advance)
                     .put("payments", JSONArray().apply { e.payments.forEach { p -> put(JSONObject().put("amount", p.amount).put("at", p.at)) } })
                     .put("items", items)
             )
         }
         return JSONObject()
             .put("app", "siddiq-gas-shop")
-            .put("version", 5)
+            .put("version", 6)
             .put("exportedAt", System.currentTimeMillis())
             .put("entries", arr)
             .toString(2)
@@ -254,7 +259,7 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
                 val p = pj.getJSONObject(k)
                 pays.add(Payment(p.getLong("amount"), p.getLong("at")))
             }
-            parsed.add(Entry(0, o.getString("name"), o.getString("mobile"), o.getLong("inAt"), items, o.optLong("estimate", 0L), pays))
+            parsed.add(Entry(0, o.getString("name"), o.getString("mobile"), o.getLong("inAt"), items, o.optLong("estimate", 0L), pays, o.optLong("advance", 0L)))
         }
         val db = writableDatabase
         db.beginTransaction()

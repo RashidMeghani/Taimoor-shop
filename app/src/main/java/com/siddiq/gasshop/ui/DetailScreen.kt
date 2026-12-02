@@ -106,6 +106,9 @@ fun DetailScreen(
 
             Text("Bill", fontSize = 12.sp, color = Color.Gray, modifier = Modifier.padding(top = 4.dp))
             Field("Estimated bill", formatMoney(entry.estimate))
+            if (entry.advance > 0) {
+                Text("Advance paid ${formatMoney(entry.advance)} - ${formatDateTime(entry.inAt)}", fontSize = 15.sp)
+            }
             entry.payments.forEach { p ->
                 Text("Paid ${formatMoney(p.amount)} - ${formatDateTime(p.at)}", fontSize = 15.sp)
             }
