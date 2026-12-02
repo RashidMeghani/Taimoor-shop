@@ -187,7 +187,7 @@ fun SettingsScreen(
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "1. In your browser open sheets.new to make a new Google Sheet.\n" +
+                        "1. Open Chrome (not the Sheets app), tap the 3-dot menu and tick Desktop site. Open docs.google.com/spreadsheets and make or open a Google Sheet.\n" +
                             "2. In the Sheet tap Extensions > Apps Script.\n" +
                             "3. Delete the code there, paste the script (tap Copy script below) and Save.\n" +
                             "4. Tap Deploy > New deployment > Web app. Execute as: Me. Who has access: Anyone. " +
