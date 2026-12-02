@@ -71,6 +71,7 @@ fun SettingsScreen(
     var confirmSheet by remember { mutableStateOf(false) }
     var showSetup by remember { mutableStateOf(false) }
     var urlText by remember { mutableStateOf("") }
+    var linkText by remember { mutableStateOf("") }
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -187,17 +188,23 @@ fun SettingsScreen(
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "1. Open Chrome (not the Sheets app), tap the 3-dot menu and tick Desktop site. Open docs.google.com/spreadsheets and make or open a Google Sheet.\n" +
-                            "2. In the Sheet tap Extensions > Apps Script.\n" +
-                            "3. Delete the code there, paste the script (tap Copy script below) and Save.\n" +
-                            "4. Tap Deploy > New deployment > Web app. Execute as: Me. Who has access: Anyone. " +
+                        "1. Open your Google Sheet and copy its link (address bar or Share > Copy link), then paste it in the first box.\n" +
+                            "2. Tap Copy script.\n" +
+                            "3. In Chrome tap the 3-dot menu, tick Desktop site, open script.google.com and tap New project. " +
+                            "(On a computer you can use Sheet > Extensions > Apps Script instead.)\n" +
+                            "4. Delete the code there, paste the script and Save.\n" +
+                            "5. Tap Deploy > New deployment > Web app. Execute as: Me. Who has access: Anyone. " +
                             "Deploy, then Allow (if Google says unverified: Advanced > Go to project).\n" +
-                            "5. Copy the Web app URL and paste it below.",
+                            "6. Copy the Web app URL and paste it in the second box.",
                         fontSize = 13.sp
+                    )
+                    OutlinedTextField(
+                        value = linkText, onValueChange = { linkText = it },
+                        label = { Text("Your Google Sheet link") }, modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedButton(
                         onClick = {
-                            clipboard.setText(AnnotatedString(SheetSync.SCRIPT))
+                            clipboard.setText(AnnotatedString(SheetSync.script(linkText)))
                             Toast.makeText(context, "Script copied", Toast.LENGTH_SHORT).show()
                         },
                         modifier = Modifier.fillMaxWidth()

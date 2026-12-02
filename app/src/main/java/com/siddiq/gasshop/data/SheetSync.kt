@@ -15,10 +15,16 @@ import java.net.URL
  *  - "Backup": the full backup text, used to restore on a new phone.
  */
 object SheetSync {
-    /** The script the user pastes into Extensions > Apps Script of their Sheet. */
-    val SCRIPT = """function doPost(e) {
+    /** Script template. SHEET_ID is filled in by [script] so it also works as a stand-alone script. */
+    private val SCRIPT_TEMPLATE = """var SHEET_ID = '';
+
+function openSheet() {
+  return SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
+}
+
+function doPost(e) {
   var d = JSON.parse(e.postData.contents);
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = openSheet();
   var sh = ss.getSheetByName('Entries') || ss.insertSheet('Entries');
   sh.clear();
   if (d.rows && d.rows.length) {
@@ -37,12 +43,20 @@ object SheetSync {
 }
 
 function doGet(e) {
-  var b = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Backup');
+  var b = openSheet().getSheetByName('Backup');
   if (!b || b.getLastRow() < 1) return ContentService.createTextOutput('');
   var vals = b.getRange(1, 1, b.getLastRow(), 1).getValues();
   return ContentService.createTextOutput(vals.map(function (r) { return r[0]; }).join(''));
 }
 """
+
+    /** The script to paste into Apps Script. [sheetLink] is the link (or id) of the user's Google Sheet; may be blank. */
+    fun script(sheetLink: String): String {
+        val id = Regex("/d/([a-zA-Z0-9_-]+)").find(sheetLink)?.groupValues?.get(1)
+            ?: sheetLink.trim().takeIf { Regex("^[a-zA-Z0-9_-]{20,}$").matches(it) }
+            ?: ""
+        return SCRIPT_TEMPLATE.replace("var SHEET_ID = '';", "var SHEET_ID = '$id';")
+    }
 
     private fun http(method: String, url: String, body: String?): String {
         val conn = URL(url).openConnection() as HttpURLConnection
