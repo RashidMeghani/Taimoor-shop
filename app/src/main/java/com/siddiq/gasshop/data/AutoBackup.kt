@@ -74,12 +74,12 @@ object AutoBackup {
     private fun driveEnabled(ctx: Context) =
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("drive_enabled", false)
 
-    /** Uploads to Drive about 30 seconds from now (when online). A newer change replaces a waiting upload. */
+    /** Uploads to Drive about 5 seconds from now (when online). A newer change replaces a waiting upload. */
     fun scheduleDriveUpload(ctx: Context) {
         if (!driveEnabled(ctx)) return
         val req = OneTimeWorkRequestBuilder<DriveBackupWorker>()
             .setConstraints(netConstraint)
-            .setInitialDelay(30, TimeUnit.SECONDS)
+            .setInitialDelay(5, TimeUnit.SECONDS)
             .build()
         WorkManager.getInstance(ctx).enqueueUniqueWork("drive_backup_now", ExistingWorkPolicy.REPLACE, req)
     }
