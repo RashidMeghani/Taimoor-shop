@@ -90,6 +90,12 @@ data class Entry(
     val payments: List<Payment> = emptyList(),
     /** Advance paid when the items came in (rupees). */
     val advance: Long = 0,
+    /** Number written on the manual bill. */
+    val billNo: String = "",
+    /** Rack where the items are kept. */
+    val rackNo: String = "",
+    /** File name of the photo of the manual bill (see BillImages), blank if none. */
+    val billImage: String = "",
 ) {
     val paid: Long get() = advance + payments.sumOf { it.amount }
     val due: Long get() = estimate - paid

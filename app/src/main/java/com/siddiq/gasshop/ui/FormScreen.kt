@@ -4,6 +4,15 @@ import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clip
+import androidx.core.content.FileProvider
+import com.siddiq.gasshop.data.BillImages
+import java.io.File
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -62,10 +71,16 @@ fun FormScreen(initial: Entry?, onSave: (Entry) -> Unit, onBack: () -> Unit) {
     var sub by rememberSaveable { mutableStateOf("") }
     var other by rememberSaveable { mutableStateOf("") }
     var qty by rememberSaveable { mutableStateOf("1") }
+    var billNo by rememberSaveable { mutableStateOf(initial?.billNo ?: "") }
+    var rackNo by rememberSaveable { mutableStateOf(initial?.rackNo ?: "") }
+    var billImage by rememberSaveable { mutableStateOf(initial?.billImage ?: "") }
+    var captureName by rememberSaveable { mutableStateOf("") }
+    var showBill by remember { mutableStateOf(false) }
     var advance by rememberSaveable { mutableStateOf(initial?.advance?.takeIf { it > 0 }?.toString() ?: "") }
     var estimate by rememberSaveable { mutableStateOf(initial?.estimate?.takeIf { it > 0 }?.toString() ?: "") }
     var inAt by rememberSaveable { mutableLongStateOf(initial?.inAt ?: System.currentTimeMillis()) }
     val itemType = ItemType.from(type)
+    if (showBill && billImage.isNotBlank()) BillViewer(billImage) { showBill = false }
     val items = remember { mutableStateListOf<Item>().apply { initial?.let { addAll(it.items) } } }
 
     /** Builds the item currently chosen in the picker, or returns an error text. */
@@ -113,6 +128,35 @@ fun FormScreen(initial: Entry?, onSave: (Entry) -> Unit, onBack: () -> Unit) {
         }
     }
 
+    /** Uses a newly added photo; a photo added earlier in this same form but not saved is discarded. */
+    fun useImage(newName: String?) {
+        if (newName == null) {
+            Toast.makeText(context, "Could not use that picture", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (billImage.isNotBlank() && billImage != initial?.billImage) BillImages.delete(context, billImage)
+        billImage = newName
+    }
+
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val f = File(File(context.cacheDir, "capture"), captureName)
+        if (ok) useImage(BillImages.saveFromFile(context, f))
+        f.delete()
+    }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) useImage(BillImages.saveFromUri(context, uri))
+    }
+
+    fun takePhoto() {
+        try {
+            captureName = "cap_${System.currentTimeMillis()}.jpg"
+            val f = File(File(context.cacheDir, "capture").apply { mkdirs() }, captureName)
+            camera.launch(FileProvider.getUriForFile(context, context.packageName + ".fileprovider", f))
+        } catch (e: Exception) {
+            Toast.makeText(context, "Camera not available: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
     fun save() {
         val digits = mobile.filter { it.isDigit() }
         if (name.isBlank()) { Toast.makeText(context, "Enter customer name", Toast.LENGTH_SHORT).show(); return }
@@ -123,7 +167,10 @@ fun FormScreen(initial: Entry?, onSave: (Entry) -> Unit, onBack: () -> Unit) {
             if (item == null) { Toast.makeText(context, err, Toast.LENGTH_SHORT).show(); return }
             finalItems.add(item)
         }
-        onSave(Entry(id = initial?.id ?: 0, name = name.trim(), mobile = mobile.trim(), inAt = inAt, items = finalItems, estimate = estimate.toLongOrNull() ?: 0L, payments = initial?.payments ?: emptyList(), advance = advance.toLongOrNull() ?: 0L))
+        if (initial != null && initial.billImage.isNotBlank() && initial.billImage != billImage) {
+            BillImages.delete(context, initial.billImage)
+        }
+        onSave(Entry(id = initial?.id ?: 0, name = name.trim(), mobile = mobile.trim(), inAt = inAt, items = finalItems, estimate = estimate.toLongOrNull() ?: 0L, payments = initial?.payments ?: emptyList(), advance = advance.toLongOrNull() ?: 0L, billNo = billNo.trim(), rackNo = rackNo.trim(), billImage = billImage))
     }
 
     Scaffold(
@@ -218,6 +265,14 @@ fun FormScreen(initial: Entry?, onSave: (Entry) -> Unit, onBack: () -> Unit) {
             }
 
             OutlinedTextField(
+                value = billNo, onValueChange = { billNo = it }, label = { Text("Bill number") },
+                singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+            )
+            OutlinedTextField(
+                value = rackNo, onValueChange = { rackNo = it }, label = { Text("Rack number") },
+                singleLine = true, modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
                 value = estimate,
                 onValueChange = { estimate = it.filter { c -> c.isDigit() }.take(9) },
                 label = { Text("Estimated bill (Rs)") }, singleLine = true,
@@ -232,6 +287,30 @@ fun FormScreen(initial: Entry?, onSave: (Entry) -> Unit, onBack: () -> Unit) {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth()
             )
+
+            Text("Photo of manual bill", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+            if (billImage.isNotBlank()) {
+                BillThumb(
+                    billImage,
+                    Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(8.dp)).clickable { showBill = true }
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { takePhoto() }, modifier = Modifier.weight(1f)) { Text("Retake") }
+                    OutlinedButton(onClick = { gallery.launch("image/*") }, modifier = Modifier.weight(1f)) { Text("Choose") }
+                    OutlinedButton(
+                        onClick = {
+                            if (billImage != initial?.billImage) BillImages.delete(context, billImage)
+                            billImage = ""
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Remove") }
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { takePhoto() }, modifier = Modifier.weight(1f)) { Text("Take photo") }
+                    OutlinedButton(onClick = { gallery.launch("image/*") }, modifier = Modifier.weight(1f)) { Text("From gallery") }
+                }
+            }
 
             Button(
                 onClick = { save() },

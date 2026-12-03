@@ -1,6 +1,8 @@
 package com.siddiq.gasshop.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -55,6 +57,7 @@ fun DetailScreen(
     var confirmDelete by remember { mutableStateOf(false) }
     var payDialog by remember { mutableStateOf(false) }
     var payText by remember { mutableStateOf("") }
+    var showBill by remember { mutableStateOf(false) }
     val bar = statusBar(entry.status)
     val pending = entry.totalQty - entry.outQty
 
@@ -85,6 +88,15 @@ fun DetailScreen(
             Field("Customer", entry.name)
             Field("Mobile", entry.mobile)
             Field("Date & time in", formatDateTime(entry.inAt))
+            if (entry.billNo.isNotBlank()) Field("Bill number", entry.billNo)
+            if (entry.rackNo.isNotBlank()) Field("Rack number", entry.rackNo)
+            if (entry.billImage.isNotBlank()) {
+                Text("Manual bill photo (tap to enlarge)", fontSize = 12.sp, color = Color.Gray)
+                BillThumb(
+                    entry.billImage,
+                    Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(8.dp)).clickable { showBill = true }
+                )
+            }
 
             Text("Items", fontSize = 12.sp, color = Color.Gray)
             entry.items.forEachIndexed { index, item ->
@@ -137,6 +149,8 @@ fun DetailScreen(
             }
         }
     }
+
+    if (showBill && entry.billImage.isNotBlank()) BillViewer(entry.billImage) { showBill = false }
 
     if (payDialog) {
         AlertDialog(

@@ -167,6 +167,15 @@ fun EntryCard(e: Entry, onClick: () -> Unit) {
                     Text("  " + statusLabel(e.status), color = bar, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
                 Text(e.mobile, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (e.billNo.isNotBlank() || e.rackNo.isNotBlank()) {
+                    Text(
+                        listOfNotNull(
+                            e.billNo.takeIf { it.isNotBlank() }?.let { "Bill $it" },
+                            e.rackNo.takeIf { it.isNotBlank() }?.let { "Rack $it" }
+                        ).joinToString("   |   "),
+                        fontSize = 13.sp, fontWeight = FontWeight.Medium
+                    )
+                }
                 e.items.forEach { item ->
                     Text(
                         (if (item.isOut) "\u2713 " else "\u2022 ") + item.label,

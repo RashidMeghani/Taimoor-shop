@@ -38,7 +38,7 @@ object AutoBackup {
 
     fun runNow(ctx: Context, db: Db) {
         try {
-            val saved = saveLocal(ctx, db.exportJson())
+            val saved = saveLocal(ctx, db.exportJson(true))
             if (saved) ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .putLong("auto_local_last", System.currentTimeMillis()).apply()
         } catch (_: Exception) {

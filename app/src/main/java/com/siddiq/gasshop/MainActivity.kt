@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import com.siddiq.gasshop.data.AutoBackup
+import com.siddiq.gasshop.data.BillImages
+import androidx.compose.runtime.LaunchedEffect
 import com.siddiq.gasshop.data.SheetSync
 import android.os.Bundle
 import android.widget.Toast
@@ -89,6 +91,7 @@ fun App(themeMode: Int, onThemeMode: (Int) -> Unit) {
 
     var entries by remember { mutableStateOf(db.all()) }
     fun reload() { entries = db.all() }
+    LaunchedEffect(Unit) { BillImages.cleanup(context, entries.map { it.billImage }.toSet()) }
 
     var screen by rememberSaveable { mutableStateOf(SCREEN_SPLASH) }
     var selectedId by rememberSaveable { mutableStateOf(0L) }
@@ -104,7 +107,7 @@ fun App(themeMode: Int, onThemeMode: (Int) -> Unit) {
     ) { uri ->
         if (uri != null) {
             try {
-                context.contentResolver.openOutputStream(uri)?.use { it.write(db.exportJson().toByteArray(Charsets.UTF_8)) }
+                context.contentResolver.openOutputStream(uri)?.use { it.write(db.exportJson(true).toByteArray(Charsets.UTF_8)) }
                 lastBackup = System.currentTimeMillis()
                 prefs.edit().putLong("last_backup", lastBackup).apply()
                 Toast.makeText(context, "Backup saved", Toast.LENGTH_LONG).show()
@@ -134,7 +137,7 @@ fun App(themeMode: Int, onThemeMode: (Int) -> Unit) {
             val dir = File(context.cacheDir, "backups").apply { mkdirs() }
             dir.listFiles()?.forEach { it.delete() }
             val file = File(dir, "siddiq-gas-backup-${formatFileDate(System.currentTimeMillis())}.json")
-            file.writeText(db.exportJson())
+            file.writeText(db.exportJson(true))
             val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = "application/json"
@@ -246,7 +249,7 @@ fun App(themeMode: Int, onThemeMode: (Int) -> Unit) {
                         db.update(selected.copy(items = selected.items.mapIndexed { i, it -> if (i == idx) it.copy(outs = it.outs.dropLast(1)) else it }))
                         reload()
                     },
-                    onDelete = { db.delete(selected.id); reload(); screen = SCREEN_HOME },
+                    onDelete = { BillImages.delete(context, selected.billImage); db.delete(selected.id); reload(); screen = SCREEN_HOME },
                     onAddPayment = { amount ->
                         db.update(selected.copy(payments = selected.payments + Payment(amount, System.currentTimeMillis())))
                         reload()

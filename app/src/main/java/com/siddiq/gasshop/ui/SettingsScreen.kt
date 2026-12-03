@@ -111,7 +111,7 @@ fun SettingsScreen(
             Text("Automatic backup to phone", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
             if (Build.VERSION.SDK_INT >= 29) {
                 Text(
-                    "Saved by itself after every change to Downloads/SiddiqGasBackup/siddiq-gas-backup.json. " +
+                    "Saved by itself after every change to Downloads/SiddiqGasBackup/siddiq-gas-backup.json (includes bill photos). " +
                         "Last: " + (if (autoLocalLast > 0) formatDateTime(autoLocalLast) else "waiting for first change"),
                     color = muted, fontSize = 13.sp
                 )
@@ -123,7 +123,7 @@ fun SettingsScreen(
             if (sheetUrl.isNotBlank()) {
                 Text(
                     "Connected. Your entries are copied to your Google Sheet after every change (needs internet), " +
-                        "and you can read them there. Last upload: " + (if (sheetLast > 0) formatDateTime(sheetLast) else "not yet"),
+                        "and you can read them there (bill photos stay on the phone and in the backup file). Last upload: " + (if (sheetLast > 0) formatDateTime(sheetLast) else "not yet"),
                     color = muted, fontSize = 13.sp
                 )
                 if (!sheetError.isNullOrBlank()) Text("Problem: $sheetError", color = Color(0xFFD32F2F), fontSize = 13.sp)
@@ -138,7 +138,7 @@ fun SettingsScreen(
                 OutlinedButton(onClick = onDisconnectSheet, modifier = Modifier.fillMaxWidth()) { Text("Disconnect Google Sheet") }
             } else {
                 Text(
-                    "Every entry is copied to a Google Sheet of yours, and you can read your records there too. " +
+                    "Every entry is copied to a Google Sheet of yours, and you can read your records there too. Bill photos are not copied to the Sheet. " +
                         "One-time setup, about 3 minutes, no API key needed. " +
                         "On a new phone: connect the same Sheet, then tap Restore.",
                     color = muted, fontSize = 13.sp

@@ -92,7 +92,7 @@ function doGet(e) {
         all.put(
             JSONArray(
                 listOf(
-                    "Entry ID", "Customer", "Mobile", "In date & time", "Item", "Qty", "Qty out", "Out details",
+                    "Entry ID", "Customer", "Mobile", "In date & time", "Bill no", "Rack no", "Bill photo", "Item", "Qty", "Qty out", "Out details",
                     "Status", "Estimated bill", "Advance paid", "Total paid", "Balance due"
                 )
             )
@@ -108,6 +108,7 @@ function doGet(e) {
                 all.put(
                     JSONArray().apply {
                         put(e.id); put(e.name); put(e.mobile); put(formatDateTime(e.inAt))
+                        put(e.billNo); put(e.rackNo); put(if (e.billImage.isNotBlank()) "Yes" else "No")
                         put(item.title); put(item.qty); put(item.outQty)
                         put(item.outs.joinToString("; ") { "${it.qty} on ${formatDateTime(it.at)}" })
                         put(status)
