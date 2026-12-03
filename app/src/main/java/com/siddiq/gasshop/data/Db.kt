@@ -229,7 +229,7 @@ class Db(context: Context) : SQLiteOpenHelper(context.applicationContext, "siddi
                     .put("mobile", e.mobile)
                     .put("inAt", e.inAt)
                     .put("estimate", e.estimate)
-                    .put("advance", e.advance); put("bill_no", e.billNo); put("rack_no", e.rackNo); put("bill_image", e.billImage)
+                    .put("advance", e.advance)
                     .put("payments", JSONArray().apply { e.payments.forEach { p -> put(JSONObject().put("amount", p.amount).put("at", p.at)) } })
                     .put("items", items)
                     .put("billNo", e.billNo)

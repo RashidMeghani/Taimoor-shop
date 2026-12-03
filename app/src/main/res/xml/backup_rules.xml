@@ -2,4 +2,5 @@
 <full-backup-content>
     <include domain="database" path="siddiq.db" />
     <include domain="sharedpref" path="settings.xml" />
+    <include domain="file" path="bills" />
 </full-backup-content>
