@@ -90,6 +90,7 @@ fun DetailScreen(
             Field("Date & time in", formatDateTime(entry.inAt))
             if (entry.billNo.isNotBlank()) Field("Bill number", entry.billNo)
             if (entry.rackNo.isNotBlank()) Field("Rack number", entry.rackNo)
+            if (entry.details.isNotBlank()) Field("Details", entry.details)
             if (entry.billImage.isNotBlank()) {
                 Text("Manual bill photo (tap to enlarge)", fontSize = 12.sp, color = Color.Gray)
                 BillThumb(

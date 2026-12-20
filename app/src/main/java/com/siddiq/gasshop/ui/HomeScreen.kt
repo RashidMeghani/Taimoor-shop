@@ -2,6 +2,8 @@ package com.siddiq.gasshop.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
@@ -174,6 +176,12 @@ fun EntryCard(e: Entry, onClick: () -> Unit) {
                             e.rackNo.takeIf { it.isNotBlank() }?.let { "Rack $it" }
                         ).joinToString("   |   "),
                         fontSize = 13.sp, fontWeight = FontWeight.Medium
+                    )
+                }
+                if (e.details.isNotBlank()) {
+                    Text(
+                        e.details, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 e.items.forEach { item ->

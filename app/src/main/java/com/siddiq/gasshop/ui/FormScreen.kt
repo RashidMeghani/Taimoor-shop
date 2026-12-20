@@ -13,6 +13,10 @@ import androidx.compose.ui.draw.clip
 import androidx.core.content.FileProvider
 import com.siddiq.gasshop.data.BillImages
 import java.io.File
+import android.app.Activity
+import android.content.Intent
+import android.provider.ContactsContract
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -71,6 +75,7 @@ fun FormScreen(initial: Entry?, onSave: (Entry) -> Unit, onBack: () -> Unit) {
     var sub by rememberSaveable { mutableStateOf("") }
     var other by rememberSaveable { mutableStateOf("") }
     var qty by rememberSaveable { mutableStateOf("1") }
+    var details by rememberSaveable { mutableStateOf(initial?.details ?: "") }
     var billNo by rememberSaveable { mutableStateOf(initial?.billNo ?: "") }
     var rackNo by rememberSaveable { mutableStateOf(initial?.rackNo ?: "") }
     var billImage by rememberSaveable { mutableStateOf(initial?.billImage ?: "") }
@@ -147,6 +152,36 @@ fun FormScreen(initial: Entry?, onSave: (Entry) -> Unit, onBack: () -> Unit) {
         if (uri != null) useImage(BillImages.saveFromUri(context, uri))
     }
 
+    // Picks one phone number from the contacts. No contacts permission is needed: Android
+    // only hands over the single contact the operator chooses.
+    val contactPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val uri = res.data?.data
+        if (res.resultCode == Activity.RESULT_OK && uri != null) {
+            try {
+                context.contentResolver.query(
+                    uri,
+                    arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME),
+                    null, null, null
+                )?.use { c ->
+                    if (c.moveToFirst()) {
+                        mobile = (c.getString(0) ?: "").filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' || ch == '-' }
+                        if (name.isBlank()) name = c.getString(1) ?: ""
+                    }
+                }
+            } catch (e: Exception) {
+                Toast.makeText(context, "Could not read the contact", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    fun pickContact() {
+        try {
+            contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
+        } catch (e: Exception) {
+            Toast.makeText(context, "Contacts app not available", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     fun takePhoto() {
         try {
             captureName = "cap_${System.currentTimeMillis()}.jpg"
@@ -170,7 +205,7 @@ fun FormScreen(initial: Entry?, onSave: (Entry) -> Unit, onBack: () -> Unit) {
         if (initial != null && initial.billImage.isNotBlank() && initial.billImage != billImage) {
             BillImages.delete(context, initial.billImage)
         }
-        onSave(Entry(id = initial?.id ?: 0, name = name.trim(), mobile = mobile.trim(), inAt = inAt, items = finalItems, estimate = estimate.toLongOrNull() ?: 0L, payments = initial?.payments ?: emptyList(), advance = advance.toLongOrNull() ?: 0L, billNo = billNo.trim(), rackNo = rackNo.trim(), billImage = billImage))
+        onSave(Entry(id = initial?.id ?: 0, name = name.trim(), mobile = mobile.trim(), inAt = inAt, items = finalItems, estimate = estimate.toLongOrNull() ?: 0L, payments = initial?.payments ?: emptyList(), advance = advance.toLongOrNull() ?: 0L, billNo = billNo.trim(), rackNo = rackNo.trim(), billImage = billImage, details = details.trim()))
     }
 
     Scaffold(
@@ -200,6 +235,7 @@ fun FormScreen(initial: Entry?, onSave: (Entry) -> Unit, onBack: () -> Unit) {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 modifier = Modifier.fillMaxWidth()
             )
+            TextButton(onClick = { pickContact() }) { Text("Choose number from contacts") }
 
             Text("Items for repair", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
             items.forEachIndexed { index, it ->
@@ -285,6 +321,13 @@ fun FormScreen(initial: Entry?, onSave: (Entry) -> Unit, onBack: () -> Unit) {
                 onValueChange = { advance = it.filter { c -> c.isDigit() }.take(9) },
                 label = { Text("Advance paid (Rs)") }, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            OutlinedTextField(
+                value = details, onValueChange = { details = it },
+                label = { Text("Details / comments (fault, parts, notes)") },
+                minLines = 3, maxLines = 6,
                 modifier = Modifier.fillMaxWidth()
             )
 

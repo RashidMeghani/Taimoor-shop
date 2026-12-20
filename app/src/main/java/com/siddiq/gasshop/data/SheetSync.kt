@@ -93,7 +93,7 @@ function doGet(e) {
             JSONArray(
                 listOf(
                     "Entry ID", "Customer", "Mobile", "In date & time", "Bill no", "Rack no", "Bill photo", "Item", "Qty", "Qty out", "Out details",
-                    "Status", "Estimated bill", "Advance paid", "Total paid", "Balance due"
+                    "Status", "Estimated bill", "Advance paid", "Total paid", "Balance due", "Details"
                 )
             )
         )
@@ -117,6 +117,7 @@ function doGet(e) {
                         put(if (first) e.advance else "")
                         put(if (first) e.paid else "")
                         put(if (first) e.due else "")
+                        put(if (first) e.details else "")
                     }
                 )
             }

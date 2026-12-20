@@ -96,6 +96,8 @@ data class Entry(
     val rackNo: String = "",
     /** File name of the photo of the manual bill (see BillImages), blank if none. */
     val billImage: String = "",
+    /** Extra comments or details about the job. */
+    val details: String = "",
 ) {
     val paid: Long get() = advance + payments.sumOf { it.amount }
     val due: Long get() = estimate - paid
